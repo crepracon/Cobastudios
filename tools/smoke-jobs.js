@@ -32,7 +32,7 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL: ' + m); 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---- fake Firestore: one server, any number of client windows ----
-function makeServer() { return { cols: { customers: new Map(), estimates: new Map(), reminders: new Map(), notes: new Map() }, listeners: [], writes: 0 }; }
+function makeServer() { return { cols: { customers: new Map(), estimates: new Map(), reminders: new Map(), notes: new Map(), savednotes: new Map() }, listeners: [], writes: 0 }; }
 function deliver(server, l) {
   const m = server.cols[l.name], changes = [];
   m.forEach((data, id) => {
@@ -247,16 +247,19 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
 
   // ---------- v59: every new job also went on To-Do (saved, duplicated + saved, logged, saved offline) ----------
   const autoTexts = ['Test Cust - 10 name tags', 'Test Cust - 10 name tags (copy)', 'Walk-in - Phone order', 'Offline Cust - offline job'];
-  ok(remDocs().length === 4 && autoTexts.every(t => remDocs().filter(d => d.text === t).length === 1) && remDocs().every(d => d.list === 'todo'),
+  // (v62: the first job, 'Test Cust - 10 name tags', was deleted above, and deleting a job deletes its name too)
+  ok(remDocs().length === 3 && autoTexts.slice(1).every(t => remDocs().filter(d => d.text === t).length === 1) && remDocs().every(d => d.list === 'todo'),
     'v59: each new job put one name on To-Do: ' + remDocs().map(d => d.text).join(', '));
-  const auto0 = remDocs().find(d => d.text === autoTexts[0]) || {};
-  ok(auto0.job === eid && auto0.cid === cid && auto0.t === Date.parse(e.taken), 'v59: the name keeps the job ids and is dated when the job was taken');
-  ok(remDocs().filter(d => d.job === eid).length === 1, 'v59: saving the opened job again (an update) added no second name');
+  ok(!remDocs().some(d => d.job === eid || d.text === autoTexts[0]), 'v62: deleting a job in Jobs & Customers deleted its name on To-Do too');
+  const auto1 = remDocs().find(d => d.text === autoTexts[1]) || {};
+  const dupJob = jd(A).customers.map(c => c.estimates.find(x => x.id === dupId)).find(Boolean) || {};
+  ok(auto1.job === dupId && auto1.cid === cid && auto1.t === Date.parse(dupJob.taken), 'v59: the name keeps the job ids and is dated when the job was taken');
+  ok(remDocs().filter(d => d.job === dupId).length === 1, 'v59: saving the opened job again (an update) added no second name');
   ok((remDocs().find(d => d.text === autoTexts[1]) || {}).job === dupId && (remDocs().find(d => d.text === autoTexts[2]) || {}).job === walk.estimates[0].id, 'v59: the saved duplicate and the logged job have names of their own');
   ok(!remDocs().some(d => /Legacy Co/.test(d.text)), 'v59: jobs merged from an old device are not new jobs: no names for them');
-  ok(B.$('rem-n-todo').textContent === '4' && /Test Cust - 10 name tags/.test(B.$('rem-list').textContent) && B.$('rem-list').querySelectorAll('.rem-date').length === 4, 'v59: B shows them on To-Do with their dates');
+  ok(B.$('rem-n-todo').textContent === '3' && /Test Cust - 10 name tags \(copy\)/.test(B.$('rem-list').textContent) && B.$('rem-list').querySelectorAll('.rem-date').length === 3, 'v59: B shows them on To-Do with their dates');
   // cleared, so the v42 checks below start from an empty box as before
-  A.w.eval('remItems.slice().forEach(x => remDelete(x.id)); remUndoHide();'); await sleep(80);
+  A.w.eval('remItems.slice().forEach(x => remRemoveItem(x)); remStore(); remRender(); remUndoHide();'); await sleep(80);   // v62: names only (remDelete would also delete their jobs)
   ok(remDocs().length === 0 && rem(B).length === 0 && rem(C).length === 0, 'v59: cleared for the checks below');
 
   ok(A.$('rem-box') && A.$('rem-box').closest('#panel-jobs'), 'To-Do / To-Invoice box sits on the Jobs tab');
@@ -307,7 +310,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   ok(!remDocs().some(d => d.text === 'After sign-out') && rem(S).some(x => x.text === 'After sign-out'), 'signed out: stays on the device');
   S.w.eval("cloudUser = { email:'chris@example.com' }; cloudStart();"); await sleep(80);
   ok(remDocs().some(d => d.text === 'After sign-out') && rem(B).some(x => x.text === 'After sign-out'), 'sent after signing back in');
-  ok(rem(B)[0].text === 'After sign-out', 'newest name at the top');
+  ok(rem(B)[rem(B).length - 1].text === 'After sign-out', 'v62: newest name at the bottom (oldest on top)');
 
   // ---------- v48: drag to reorder (synced), date added coloured by age ----------
   const todo = win => rem(win).filter(x => x.list === 'todo').map(x => x.text);
@@ -316,32 +319,32 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   A.w.remShow('todo'); B.w.remShow('todo');
   for (const t of ['Alpha', 'Bravo', 'Charlie']) { A.set('rem-input', t); A.w.remAdd(); await sleep(4); }
   await sleep(60);
-  const start = ['Charlie', 'Bravo', 'Alpha', 'After sign-out', 'Offline Co', 'Bob Plumbing'];
-  ok(todo(A).join() === start.join() && todo(B).join() === start.join(), 'v48: start order, newest on top: ' + todo(B).join(', '));
+  const start = ['Bob Plumbing', 'Offline Co', 'After sign-out', 'Alpha', 'Bravo', 'Charlie'];
+  ok(todo(A).join() === start.join() && todo(B).join() === start.join(), 'v62: start order, oldest on top: ' + todo(B).join(', '));
   const it0 = A.$('rem-list').querySelector('.rem-item');
   ok(it0 && it0.children[0].className === 'rem-grip' && it0.children[1].className === 'rem-text' && it0.children[2].className === 'rem-date' && it0.children[3].className === 'rem-mv' && it0.children[4].className === 'rem-del',
     'v48: each name = grip, text, date on the right, (v50: move to To-Invoice), delete');
-  ok(it0.getAttribute('data-id') === rid(A, 'Charlie') && it0.querySelector('.rem-grip').getAttribute('onpointerdown').indexOf(rid(A, 'Charlie')) > 0, 'v48: grip wired to its name');
+  ok(it0.getAttribute('data-id') === rid(A, 'Bob Plumbing') && it0.querySelector('.rem-grip').getAttribute('onpointerdown').indexOf(rid(A, 'Bob Plumbing')) > 0, 'v48: grip wired to its name');
   let w0 = server.writes;
   ok(A.w.remMove(rid(A, 'Alpha'), 0) === true, 'v48: move Alpha to the top');
   await sleep(60);
-  let want = ['Alpha', 'Charlie', 'Bravo', 'After sign-out', 'Offline Co', 'Bob Plumbing'];
+  let want = ['Alpha', 'Bob Plumbing', 'Offline Co', 'After sign-out', 'Bravo', 'Charlie'];
   ok(todo(A).join() === want.join() && shown(A).join() === want.join(), 'v48: A shows the new order: ' + shown(A).join(', '));
   ok(todo(B).join() === want.join() && shown(B).join() === want.join(), 'v48: B gets the new order: ' + shown(B).join(', '));
   ok(server.writes === w0 + 1 && typeof server.cols.reminders.get(rid(A, 'Alpha')).o === 'number', 'v48: one move = one write (o on that name only)');
   const alpha = server.cols.reminders.get(rid(A, 'Alpha'));
   ok(alpha.text === 'Alpha' && alpha.list === 'todo' && alpha.t > 0, 'v48: a move keeps the name, list and date added');
   ok(A.w.remMove(rid(A, 'Alpha'), 0) === false && server.writes === w0 + 1, 'v48: dropping a name where it already is writes nothing');
-  B.w.remMove(rid(B, 'Charlie'), 99); await sleep(60);   // past the end = bottom
-  want = ['Alpha', 'Bravo', 'After sign-out', 'Offline Co', 'Bob Plumbing', 'Charlie'];
+  B.w.remMove(rid(B, 'Bravo'), 99); await sleep(60);   // past the end = bottom
+  want = ['Alpha', 'Bob Plumbing', 'Offline Co', 'After sign-out', 'Charlie', 'Bravo'];
   ok(shown(A).join() === want.join() && shown(B).join() === want.join(), 'v48: move to the bottom from B, A follows: ' + shown(A).join(', '));
-  A.w.remMove(rid(A, 'Bob Plumbing'), 1); await sleep(60);
-  want = ['Alpha', 'Bob Plumbing', 'Bravo', 'After sign-out', 'Offline Co', 'Charlie'];
+  A.w.remMove(rid(A, 'After sign-out'), 1); await sleep(60);
+  want = ['Alpha', 'After sign-out', 'Bob Plumbing', 'Offline Co', 'Charlie', 'Bravo'];
   ok(shown(B).join() === want.join(), 'v48: move into the middle: ' + shown(B).join(', '));
   ok(B.$('rem-n-todo').textContent === '6' && rem(B).filter(x => x.list === 'invoice').length === rem(A).filter(x => x.list === 'invoice').length, 'v48: counts unchanged, To-Invoice untouched');
   // keyboard: arrow keys on the grip move the name one place
   B.w.remGripKey({ key: 'ArrowDown', preventDefault() {} }, rid(B, 'Alpha')); await sleep(60);
-  ok(shown(B).slice(0, 2).join() === 'Bob Plumbing,Alpha' && shown(A).slice(0, 2).join() === 'Bob Plumbing,Alpha', 'v48: Arrow Down moves a name down one (A follows)');
+  ok(shown(B).slice(0, 2).join() === 'After sign-out,Alpha' && shown(A).slice(0, 2).join() === 'After sign-out,Alpha', 'v48: Arrow Down moves a name down one (A follows)');
   ok(B.w.document.activeElement && B.w.document.activeElement.className === 'rem-grip' && B.w.document.activeElement.parentNode.getAttribute('data-id') === rid(B, 'Alpha'), 'v48: the grip keeps focus after a keyboard move');
   B.w.remGripKey({ key: 'ArrowUp', preventDefault() {} }, rid(B, 'Alpha')); await sleep(60);
   B.w.remGripKey({ key: 'ArrowUp', preventDefault() {} }, rid(B, 'Alpha')); await sleep(60);
@@ -353,9 +356,9 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   ok(A.w.remMoveNear(rid(A, 'Charlie'), 'gone-on-another-device', rid(A, 'Offline Co')) === true, 'v48: drop over a name when the one above is gone');
   await sleep(60);
   ok(shown(B)[shown(B).indexOf('Offline Co') - 1] === 'Charlie', 'v48: dropped right over it: ' + shown(B).join(', '));
-  // a new name still lands on top, a moved name keeps its place through delete + undo
+  // a new name lands at the bottom (v62: oldest on top), a moved name keeps its place through delete + undo
   A.set('rem-input', 'Delta'); A.w.remAdd(); await sleep(60);
-  ok(shown(A)[0] === 'Delta' && shown(B)[0] === 'Delta', 'v48: a new name still lands on top');
+  ok(shown(A)[shown(A).length - 1] === 'Delta' && shown(B)[shown(B).length - 1] === 'Delta', 'v62: a new name lands at the bottom');
   A.w.remMove(rid(A, 'Bravo'), 1); await sleep(60);
   const bravoAt = shown(B).indexOf('Bravo');
   A.w.remDelete(rid(A, 'Bravo')); await sleep(60);
@@ -369,19 +372,20 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   const w48 = server.writes;
   A.w.remMove(rid(A, third), 2); await sleep(80);
   const keys = rem(A).filter(x => x.list === 'todo').map(x => A.w.remKey(x));
-  ok(shown(A).slice(0, 4).join() === [top3[0], top3[1], third, top3[2]].join() && keys.every((k, i) => !i || keys[i - 1] > k), 'v48: no room between two names: list numbered again: ' + shown(A).join(', '));
-  ok(server.writes > w48 + 1 && keys[0] <= Date.now() + 5, 'v48: renumbering writes the list once and keeps new names landing on top');
+  ok(shown(A).slice(0, 4).join() === [top3[0], top3[1], third, top3[2]].join() && keys.every((k, i) => !i || keys[i - 1] < k), 'v48: no room between two names: list numbered again: ' + shown(A).join(', '));
+  ok(server.writes > w48 + 1 && keys[keys.length - 1] <= Date.now() + 5, 'v48: renumbering writes the list once and keeps new names landing at the bottom');
   ok(shown(B).join() === shown(A).join(), 'v48: B follows the renumbered list');
   // offline: a move waits on the device and is sent on reconnect; one deleted elsewhere stays deleted
   S.w.cloudStop(); S.w.eval('cloudUser = null');
   S.w.remShow('todo');
   const sTop = shown(S)[0], sLast = shown(S)[shown(S).length - 1];
   S.w.remMove(rid(S, sLast), 0);
-  S.w.remMove(rid(S, 'Alpha'), 99);
-  const goneId = rid(S, 'Alpha');
+  const midName = shown(S)[3];   // a name in the middle (not the old top, not the moved one)
+  S.w.remMove(rid(S, midName), 99);
+  const goneId = rid(S, midName);
   let st2 = JSON.parse(S.w.localStorage.getItem('coba-reminders-v1')).out;
   ok(typeof st2.mov[rid(S, sLast)] === 'number' && typeof st2.mov[goneId] === 'number' && shown(S)[0] === sLast, 'v48: offline moves wait on the device (' + sLast + ' to the top)');
-  A.w.remDelete(goneId); await sleep(60);   // Alpha deleted on A while S is offline
+  A.w.remDelete(goneId); await sleep(60);   // that name deleted on A while S is offline
   const nf48 = server.notFound || 0;
   S.w.eval("cloudUser = { email:'chris@example.com' }; cloudStart();"); await sleep(100);
   ok(shown(A)[0] === sLast && shown(B)[0] === sLast && shown(A)[1] === sTop, 'v48: offline move sent on reconnect: ' + shown(A).join(', '));
@@ -399,25 +403,25 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   // a v42 copy on a device (no mov waiting list) still loads and can wait for moves offline
   const V = openWin({ reminders: JSON.stringify({ items: [{ id: 'r1-aaaa', list: 'todo', text: 'Old one', t: 1700000000000 }, { id: 'r2-bbbb', list: 'todo', text: 'Old two', t: 1700000100000 }], out: { add: {}, del: {} }, view: 'todo' }) });
   await sleep(40);
-  ok(shown(V).join() === 'Old two,Old one', 'v48: a v42 copy loads in its order');
-  V.w.remMove('r1-aaaa', 0);
-  ok(shown(V).join() === 'Old one,Old two' && typeof JSON.parse(V.w.localStorage.getItem('coba-reminders-v1')).out.mov['r1-aaaa'] === 'number', 'v48: and keeps an offline move waiting');
+  ok(shown(V).join() === 'Old one,Old two', 'v62: a v42 copy loads in its order (oldest on top)');
+  V.w.remMove('r2-bbbb', 0);
+  ok(shown(V).join() === 'Old two,Old one' && typeof JSON.parse(V.w.localStorage.getItem('coba-reminders-v1')).out.mov['r2-bbbb'] === 'number', 'v48: and keeps an offline move waiting');
   // date added: on the right, coloured by age
   const now = Date.now(), DAY = 864e5;
-  ok(A.w.remAgeHue(now, now) === 120 && A.w.remAgeHue(now + DAY, now) === 120 && A.w.remAgeHue(now - 1.5 * DAY, now) === 90 && A.w.remAgeHue(now - 3 * DAY, now) === 60 &&
-    A.w.remAgeHue(now - 4.5 * DAY, now) === 30 && A.w.remAgeHue(now - 6 * DAY, now) === 0 && A.w.remAgeHue(now - 40 * DAY, now) === 0,
-    'v48: colour fades green (new) - yellow (3 days) - orange (4.5) - red (6 and older)');
+  ok(A.w.remAgeHue(now, now) === 120 && A.w.remAgeHue(now + DAY, now) === 120 && A.w.remAgeHue(now - 3.5 * DAY, now) === 90 && A.w.remAgeHue(now - 7 * DAY, now) === 60 &&
+    A.w.remAgeHue(now - 10.5 * DAY, now) === 30 && A.w.remAgeHue(now - 14 * DAY, now) === 0 && A.w.remAgeHue(now - 40 * DAY, now) === 0,
+    'v62: colour fades dark green (new) - yellow (7 days) - orange (10.5) - dark red (14 and older)');
   const d0 = A.$('rem-list').querySelector('.rem-date');
   ok(d0 && /hsl\(120,/.test(d0.getAttribute('style')) && /^[A-Z][a-z]{2} \d{1,2}$/.test(d0.textContent) && /^Added .* \((less than an hour|\d+ hours?) ago\)$/.test(d0.title),
     'v48: a name added today shows its date in green: ' + (d0 && d0.textContent + ' / ' + d0.title));
   ok(/^Added .* \(2 days ago\)$/.test(A.w.remAgeTitle(now - 2.2 * DAY, now)) && /\(1 day ago\)$/.test(A.w.remAgeTitle(now - 1.1 * DAY, now)), 'v48: hover tells how old it is');
-  d0.setAttribute('data-t', String(now - 7 * DAY)); A.w.remAgeRefresh();
-  ok(/hsl\(0,/.test(d0.getAttribute('style')) && /7 days ago/.test(d0.title), 'v48: colours are refreshed while the page stays open');
+  d0.setAttribute('data-t', String(now - 15 * DAY)); A.w.remAgeRefresh();
+  ok(/hsl\(0,/.test(d0.getAttribute('style')) && /15 days ago/.test(d0.title), 'v48: colours are refreshed while the page stays open');
   const old = { id: 'r1-cccc', list: 'invoice', text: 'Week-old invoice', t: now - 5 * DAY };
   A.w.remPut(old); await sleep(60);
   B.w.remShow('invoice');
   const dB = Array.from(B.$('rem-list').querySelectorAll('.rem-item')).find(el => /Week-old/.test(el.textContent)).querySelector('.rem-date');
-  ok(/hsl\(20,/.test(dB.getAttribute('style')), 'v48: To-Invoice names are coloured too (5 days = ' + dB.getAttribute('style').slice(0, 18) + ')');
+  ok(/hsl\(77,/.test(dB.getAttribute('style')), 'v62: To-Invoice names are coloured too (5 days of 14 = ' + dB.getAttribute('style').slice(0, 18) + ')');
   B.w.remShow('todo'); A.w.remDelete(old.id); await sleep(60);
 
   // ---------- v50: move a To-Do name to To-Invoice ----------
@@ -509,7 +513,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   const diId = rid(B, 'Direct Inv'), tDi = Date.now();
   await sleep(5);
   B.w.remToTodo(diId); await sleep(60);
-  ok(doc59(diId).list === 'todo' && doc59(diId).t >= tDi && shown(A)[0] === 'Direct Inv', 'v59: a name typed into To-Invoice goes on top of To-Do');
+  ok(doc59(diId).list === 'todo' && doc59(diId).t >= tDi && shown(A)[shown(A).length - 1] === 'Direct Inv', 'v59 / v62: a name typed into To-Invoice goes on To-Do as the newest (at the bottom)');
   let w59 = server.writes;
   B.w.remToTodo(diId); B.w.remArchive(diId); B.w.remUnarchive(zId); await sleep(30);
   ok(server.writes === w59, 'v59: back / archive / unarchive do nothing to a name not in that list');
@@ -1038,8 +1042,19 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   // a job that was changed stays (status changed on another device)
   const kItem = remBy(N1, 'Kelly Signs');
   N2.w.setEstStatus(kItem.cid, kItem.job, 'In Production'); await sleep(60);
+  // v62: deleting the name now deletes the job too, but a job that holds details asks first
   N1.w.remDelete(kItem.id); await sleep(60);
-  ok(!!custBy(N1, 'Kelly Signs') && s60.cols.estimates.has(kItem.job) && N1.$('rem-undo-msg').textContent === 'Deleted Kelly Signs', 'v60: a job someone changed stays when its name is deleted');
+  ok(N1.$('coba-confirm-wrap').style.display === 'flex' && /AND its job/.test(N1.$('coba-confirm-msg').textContent) && /a status/.test(N1.$('coba-confirm-msg').textContent) &&
+    !!custBy(N1, 'Kelly Signs') && s60.cols.estimates.has(kItem.job) && s60.cols.reminders.has(kItem.id), 'v62: a job someone changed: deleting its name asks first, nothing is deleted yet: ' + N1.$('coba-confirm-msg').textContent);
+  N1.w.cobaConfirmAnswer(false); await sleep(40);
+  ok(!!custBy(N1, 'Kelly Signs') && s60.cols.estimates.has(kItem.job) && s60.cols.reminders.has(kItem.id), 'v62: answering No deletes nothing');
+  N1.w.remDelete(kItem.id); N1.w.cobaConfirmAnswer(true); await sleep(60);
+  ok(!custBy(N1, 'Kelly Signs') && !s60.cols.estimates.has(kItem.job) && !s60.cols.reminders.has(kItem.id) && !custBy(N2, 'Kelly Signs') && N1.$('rem-undo-msg').textContent === 'Deleted Kelly Signs from To-Do and Jobs',
+    'v62: answering Yes deletes the name and its job everywhere');
+  N1.w.remUndo(); await sleep(60);
+  const kBack = custBy(N1, 'Kelly Signs');
+  ok(kBack && kBack.estimates.some(x => x.id === kItem.job && x.status === 'In Production') && s60.cols.estimates.has(kItem.job) && s60.cols.reminders.has(kItem.id) && !!custBy(N2, 'Kelly Signs'), 'v62: Undo brings the job back whole (status kept), everywhere');
+  N1.w.remRemoveItem(N1.w.eval('remItems').find(x => x.id === kItem.id)); await sleep(40);   // the name only, so the checks below start as before
   // a customer with notes stays; its untouched job goes
   const lf60 = N1.w.eval('remItems').find(x => /^Lee Farms/.test(x.text));
   N1.w.setCustNotes(lf60.cid, 'pays cash'); await sleep(40);
@@ -1051,7 +1066,9 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   const sv = remBy(N1, 'Saved Co - flyers');
   ok(sv && sv.job && custBy(N1, 'Saved Co').estimates[0].snap && !custBy(N1, 'Saved Co').estimates[0].todo, 'v60: a saved estimate still puts its own name on To-Do (v59), not a To-Do job');
   N1.w.remDelete(sv.id); await sleep(60);
-  ok(custBy(N1, 'Saved Co').estimates.length === 1 && s60.cols.estimates.has(sv.job), 'v60: deleting that name never deletes the saved job');
+  ok(N1.$('coba-confirm-wrap').style.display === 'flex' && /a saved estimate/.test(N1.$('coba-confirm-msg').textContent), 'v62: a saved estimate\'s name asks before it deletes the saved job');
+  N1.w.cobaConfirmAnswer(false); await sleep(40);
+  ok(custBy(N1, 'Saved Co').estimates.length === 1 && s60.cols.estimates.has(sv.job) && !!remBy(N1, 'Saved Co - flyers'), 'v62: answering No keeps the saved job and its name');
   // moved on to To-Invoice and Archived, then deleted for good there: the job stays
   const ra = remBy(N1, 'Rideau Ales ' + em + ' tap labels');
   N1.w.remToInvoice(ra.id); N1.w.remArchive(ra.id); N1.w.remDelete(ra.id); await sleep(60);
@@ -1074,6 +1091,116 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   const ids60 = N1.w.eval("(function(){ var a = remTodoJob({ id: 'rSame1', list: 'todo', text: 'Same Ms A', t: 1700000000000 }), b = remTodoJob({ id: 'rSame2', list: 'todo', text: 'Same Ms B', t: 1700000000000 }); return [a.c.id, a.e.id, b.c.id, b.e.id].join(); })()");
   ok(ids60 === 'c1700000000000,e1700000000000,c1700000000001,e1700000000001', 'v60: two jobs made in the same millisecond get ids of their own: ' + ids60);
   [N1, N2, N3, N4, N5].forEach((x, i) => ok(x.errs.length === 0, 'v60 window N' + (i + 1) + ' page errors: ' + x.errs.slice(0, 3).join(' | ')));
+
+
+  // ---------- v62: age tags on the jobs list, oldest first, Archived, linked deletes, saved notes ----------
+  const s62 = makeServer();
+  const W1 = openWin({ joined: true }), W2 = openWin({ joined: true });
+  await connect(W1, s62); await connect(W2, s62);
+  W1.w.switchTabByName('jobs'); W2.w.switchTabByName('jobs'); W1.w.remShow('todo'); W2.w.remShow('todo');
+  const c62 = (win, name) => jd(win).customers.find(c => c.name === name);
+  const r62 = (win, t) => win.w.eval('remItems').find(x => x.text === t);
+  const DAY62 = 864e5;
+  for (const t of ['New Co - new job', 'Old Co - old job', 'Mid Co - mid job']) { W1.set('rem-input', t); W1.w.remAdd(); await sleep(8); }
+  W1.w.eval("(function(){ var d = n => new Date(Date.now() - n * 864e5).toISOString(); jobsData.customers.forEach(function(c){ var e = c.estimates[0]; if(c.name === 'Old Co') e.taken = d(12); if(c.name === 'Mid Co') e.taken = d(5); }); jobsSave(); renderJobs(); })()");
+  await sleep(60);
+  // oldest first, with a small coloured tag on each open job
+  const order62 = Array.from(W1.$('jobs-list').querySelectorAll('.jobs-cust-name')).map(el => el.textContent);
+  ok(order62.join() === 'Old Co,Mid Co,New Co', 'v62: the customer with the oldest open job is on top: ' + order62.join());
+  const tags62 = Array.from(W1.$('jobs-list').querySelectorAll('.jobs-est .jobs-age'));
+  ok(tags62.length === 3 && /hsl\(17,/.test(tags62[0].getAttribute('style')) && /hsl\(77,/.test(tags62[1].getAttribute('style')) && /hsl\(120,/.test(tags62[2].getAttribute('style')), 'v62: job tags run dark red to dark green by age: ' + tags62.map(x => x.getAttribute('style').slice(0, 20)).join(' | '));
+  ok(/^Taken .*\(12 days ago\)$/.test(tags62[0].title) && /^[A-Z][a-z]{2} \d{1,2}$/.test(tags62[0].textContent) && /color:#fff/.test(tags62[0].getAttribute('style')), 'v62: the tag shows the date taken, hover tells how old');
+  ok(parseFloat(W1.w.getComputedStyle(tags62[0]).fontSize) <= 11 || /font-size:10px/.test(HTML.slice(HTML.indexOf('.jobs-age {'), HTML.indexOf('.jobs-age {') + 120)), 'v62: the job tag is smaller than the To-Do tag');
+  // To-Do box: oldest on top (the names were added New, Old, Mid; Mid and Old are dated by their jobs' dates only once added, so by date added: New, Old, Mid)
+  ok(W1.w.eval('remItems').filter(x => x.list === 'todo').map(x => x.text).join() === 'New Co - new job,Old Co - old job,Mid Co - mid job', 'v62: To-Do lists names oldest first (by date added)');
+  // ----- Archived: a name moved to To-Invoice archives its job on the left; back to To-Do brings it back
+  const oldItem = r62(W1, 'Old Co - old job');
+  W1.w.remToInvoice(oldItem.id); await sleep(70);
+  const oldJob = () => c62(W1, 'Old Co').estimates[0];
+  ok(!!oldJob().archived && !!c62(W2, 'Old Co').estimates[0].archived, 'v62: moving the name to To-Invoice marks its job Archived (and the other device sees it)');
+  ok(!!W1.$('jobs-arch') && W1.$('jobs-arch').textContent.indexOf('Archived') >= 0 && W1.$('jobs-list').lastElementChild.id === 'jobs-arch', 'v62: the Archived section appears at the bottom of the left list');
+  ok(Array.from(W1.$('jobs-list').querySelectorAll('.jobs-cust-name')).map(el => el.textContent).filter((x, i, a) => a.indexOf(x) === i).length === 3, 'v62: (customer shown in the main list or in Archived, never lost)');
+  const left62 = Array.from(W1.$('jobs-list').querySelectorAll(':scope > .jobs-cust .jobs-cust-name')).map(el => el.textContent);
+  ok(left62.join() === 'Mid Co,New Co', 'v62: the archived job left the main list: ' + left62.join());
+  W1.w.jobsArchToggle();
+  ok(/Back to list/.test(W1.$('jobs-arch').textContent) && /Archived/.test(W1.$('jobs-arch').textContent) && !W1.$('jobs-arch').querySelector('.jobs-age'), 'v62: an open Archived section has Back to list, and no age tag');
+  W1.w.remUndo(); await sleep(70);
+  ok(!oldJob().archived && !c62(W2, 'Old Co').estimates[0].archived && !W1.$('jobs-arch'), 'v62: Undo on the move brings the job back to the list');
+  W1.w.remToInvoice(oldItem.id); W1.w.remArchive(oldItem.id); await sleep(70);
+  ok(!!oldJob().archived && r62(W1, 'Old Co - old job').list === 'archived', 'v62: filing the name in the Archived folder keeps its job Archived');
+  const ptOld = r62(W1, 'Old Co - old job').pt;
+  W1.w.jobsUnarchive(c62(W1, 'Old Co').id, oldJob().id); await sleep(70);
+  const backItem = r62(W1, 'Old Co - old job');
+  ok(!oldJob().archived && backItem.list === 'todo' && backItem.t === ptOld && s62.cols.reminders.get(backItem.id).list === 'todo' && r62(W2, 'Old Co - old job').list === 'todo', 'v62: Back to list on the left sends its name back to To-Do (old date kept), everywhere');
+  // ----- paid + archived shows in Paid
+  W1.w.remToInvoice(oldItem.id); await sleep(40);
+  W1.w.setEstPaid(c62(W1, 'Old Co').id, oldJob().id, true); await sleep(40);
+  ok(!!oldJob().paid && !!oldJob().archived && !!W1.$('jobs-paid') && !W1.$('jobs-arch'), 'v62: a job that is both paid and archived is shown under Paid');
+  W1.w.setEstPaid(c62(W1, 'Old Co').id, oldJob().id, false); W1.w.remUndo(); await sleep(40);
+  // ----- linked deletes
+  // a job deleted on the left takes its name with it
+  const oldId62 = oldJob().id, oldCid62 = c62(W1, 'Old Co').id;
+  W1.w.deleteEstimate(oldCid62, oldId62);
+  ok(/and its name on the To-Do/.test(W1.$('coba-confirm-msg').textContent), 'v62: the delete question on the left mentions the name');
+  W1.w.cobaConfirmAnswer(true); await sleep(70);
+  ok(!s62.cols.estimates.has(oldId62) && !r62(W1, 'Old Co - old job') && !r62(W2, 'Old Co - old job') && !Array.from(s62.cols.reminders.values()).some(d => d.text === 'Old Co - old job'), 'v62: deleting a job on the left deletes its To-Do / To-Invoice name everywhere');
+  // a customer deleted takes all their names
+  const midCid = c62(W1, 'Mid Co').id;
+  W1.w.deleteCustomer(midCid); W1.w.cobaConfirmAnswer(true); await sleep(70);
+  ok(!c62(W1, 'Mid Co') && !r62(W1, 'Mid Co - mid job') && !r62(W2, 'Mid Co - mid job'), 'v62: deleting a customer deletes their names too');
+  // a To-Do name with an empty job: deleted at once, no question
+  W1.w.remDelete(r62(W1, 'New Co - new job').id); await sleep(70);
+  ok(W1.$('coba-confirm-wrap').style.display !== 'flex' && !c62(W1, 'New Co') && !r62(W2, 'New Co - new job'), 'v62: a name with an empty job is deleted at once, with its job');
+  W1.w.remUndo(); await sleep(60);
+  ok(!!c62(W1, 'New Co') && !!r62(W2, 'New Co - new job'), 'v62: and Undo brings both back');
+  // nothing is ever left pointing at a job that is gone
+  const dangling = Array.from(s62.cols.reminders.values()).filter(d => d.job && !s62.cols.estimates.has(d.job));
+  ok(dangling.length === 0, 'v62: no To-Do name points at a deleted job');
+
+  // ----- Notes: Save note / Delete, saved notes below, synced
+  W1.$('notes-text').value = 'line one\n\nline three  '; W1.w.notesInput();
+  W1.w.notesSaveNote(); await sleep(120);
+  const sn = () => Array.from(s62.cols.savednotes.values());
+  ok(sn().length === 1 && sn()[0].text === 'line one\n\nline three' && sn()[0].t > 0, 'v62: Save note files the text (line breaks kept) as its own cloud doc');
+  ok(W1.$('notes-text').value === '' && W1.w.eval('notesText') === '', 'v62: the notepad is empty after Save note');
+  ok(W1.$('notes-saved').querySelectorAll('.sn-item').length === 1 && /line one/.test(W1.$('notes-saved').textContent) && /Saved notes \(1\)/.test(W1.$('notes-saved').textContent), 'v62: the saved note shows under the notepad');
+  ok(W2.$('notes-saved').querySelectorAll('.sn-item').length === 1 && W2.w.eval('snItems')[0].text === 'line one\n\nline three', 'v62: the other device sees the saved note');
+  W1.w.notesSaveNote(); await sleep(30);
+  ok(sn().length === 1 && W1.$('notes-saved').querySelectorAll('.sn-item').length === 1, 'v62: Save note with an empty notepad saves nothing');
+  await sleep(5); W1.$('notes-text').value = 'second note'; W1.w.notesInput(); W1.w.notesSaveNote(); await sleep(100);
+  ok(W1.w.eval('snItems').map(x => x.text).join('|') === 'second note|line one\n\nline three' && W2.w.eval('snItems').length === 2, 'v62: newest saved note on top');
+  const stored62 = JSON.parse(W1.w.localStorage.getItem('coba-notes-list-v1'));
+  ok(stored62.items.length === 2 && Object.keys(stored62.out.add).length === 0, 'v62: this device keeps a copy; nothing waiting');
+  // Delete under the notepad asks first
+  W1.$('notes-text').value = 'draft to throw away'; W1.w.notesInput();
+  W1.w.notesDeleteDraft();
+  ok(W1.$('coba-confirm-wrap').style.display === 'flex' && W1.$('notes-text').value === 'draft to throw away', 'v62: Delete on the notepad asks first');
+  W1.w.cobaConfirmAnswer(false);
+  ok(W1.$('notes-text').value === 'draft to throw away', 'v62: No keeps the notepad text');
+  W1.w.notesDeleteDraft(); W1.w.cobaConfirmAnswer(true); await sleep(40);
+  ok(W1.$('notes-text').value === '' && sn().length === 2, 'v62: Yes empties the notepad, saved notes untouched');
+  // delete a saved note
+  const sid = W1.w.eval('snItems')[0].id;
+  W1.w.snDelete(sid); W1.w.cobaConfirmAnswer(false); await sleep(30);
+  ok(sn().length === 2, 'v62: No keeps a saved note');
+  W1.w.snDelete(sid); W1.w.cobaConfirmAnswer(true); await sleep(70);
+  ok(sn().length === 1 && !s62.cols.savednotes.has(sid) && W2.w.eval('snItems').length === 1 && W2.$('notes-saved').querySelectorAll('.sn-item').length === 1, 'v62: deleting a saved note removes it everywhere');
+  // offline: a note saved while not connected waits on the device and is sent when the cloud comes back; a delete too
+  const W3 = openWin({ joined: true, ls: { 'coba-notes-list-v1': W1.w.localStorage.getItem('coba-notes-list-v1') } }); await sleep(60);
+  ok(W3.w.eval('snItems').length === 1 && W3.$('notes-saved').querySelectorAll('.sn-item').length === 1, 'v62: an offline device shows its saved notes');
+  W3.$('notes-text').value = 'written offline'; W3.w.notesInput(); W3.w.notesSaveNote();
+  const off62 = JSON.parse(W3.w.localStorage.getItem('coba-notes-list-v1'));
+  ok(Object.keys(off62.out.add).length === 1 && off62.items.length === 2 && W3.$('notes-text').value === '', 'v62: offline: the note waits on the device (and the notepad is emptied only after it is filed)');
+  const keepId = W3.w.eval('snItems').find(x => x.text !== 'written offline').id;
+  W3.w.snDelete(keepId); W3.w.cobaConfirmAnswer(true);
+  await connect(W3, s62); await sleep(80);
+  ok(sn().length === 1 && sn()[0].text === 'written offline' && W1.w.eval('snItems').length === 1 && W1.w.eval('snItems')[0].text === 'written offline', 'v62: offline save and delete sent on reconnect, other device follows');
+  const waiting62 = JSON.parse(W3.w.localStorage.getItem('coba-notes-list-v1'));
+  ok(Object.keys(waiting62.out.add).length === 0 && Object.keys(waiting62.out.del).length === 0, 'v62: nothing left waiting');
+  // the text is shown as typed, never as markup
+  W1.$('notes-text').value = '<b>bold?</b> & more'; W1.w.notesInput(); W1.w.notesSaveNote(); await sleep(60);
+  ok(!W1.$('notes-saved').querySelector('.sn-text b') && /<b>bold\?<\/b> & more/.test(W1.$('notes-saved').textContent), 'v62: saved notes are shown as typed, never as markup');
+  [W1, W2, W3].forEach((x, i) => ok(x.errs.length === 0, 'v62 window W' + (i + 1) + ' page errors: ' + x.errs.slice(0, 3).join(' | ')));
 
   // ---------- no page errors anywhere ----------
   [A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, Q, R, S, P, P2, V, V2, U5, U6, H1, H2].forEach((x, i) => ok(x.errs.length === 0, 'window ' + ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','Q','R','S','P','P2','V','V2','U5','U6','H1','H2'][i] + ' page errors: ' + x.errs.slice(0, 3).join(' | ')));
