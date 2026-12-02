@@ -1132,6 +1132,19 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   W1.w.jobsUnarchive(c62(W1, 'Old Co').id, oldJob().id); await sleep(70);
   const backItem = r62(W1, 'Old Co - old job');
   ok(!oldJob().archived && backItem.list === 'todo' && backItem.t === ptOld && s62.cols.reminders.get(backItem.id).list === 'todo' && r62(W2, 'Old Co - old job').list === 'todo', 'v62: Back to list on the left sends its name back to To-Do (old date kept), everywhere');
+  // ----- the Archive button on an open job (v62): same as the receipt button on its To-Do name
+  const midRow = Array.from(W1.$('jobs-list').querySelectorAll(':scope > .jobs-cust')).find(el => /Mid Co/.test(el.textContent));
+  ok(midRow && /Archive/.test(Array.from(midRow.querySelectorAll('.jobs-est .jobs-mini')).map(b => b.textContent).join('|')), 'v62: each open job has an Archive button');
+  const midC = c62(W1, 'Mid Co'), midE = midC.estimates[0];
+  W1.w.jobsArchive(midC.id, midE.id); await sleep(70);
+  ok(!!c62(W1, 'Mid Co').estimates[0].archived && !!c62(W2, 'Mid Co').estimates[0].archived && r62(W1, 'Mid Co - mid job').list === 'invoice' && r62(W2, 'Mid Co - mid job').list === 'invoice', 'v62: Archive archives the job and moves its name to To-Invoice, everywhere');
+  W1.w.jobsUnarchive(midC.id, midE.id); await sleep(70);
+  ok(!c62(W1, 'Mid Co').estimates[0].archived && r62(W1, 'Mid Co - mid job').list === 'todo', 'v62: Back to list undoes it (name back on To-Do)');
+  W1.w.remRemoveItem(r62(W1, 'Mid Co - mid job')); await sleep(40);   // a job with no name on To-Do
+  W1.w.jobsArchive(midC.id, midE.id); await sleep(60);
+  ok(!!c62(W1, 'Mid Co').estimates[0].archived && !!c62(W2, 'Mid Co').estimates[0].archived, 'v62: Archive on a job with no To-Do name just archives it');
+  W1.w.jobsUnarchive(midC.id, midE.id); await sleep(60);
+  ok(!c62(W1, 'Mid Co').estimates[0].archived, 'v62: and Back to list brings it back');
   // ----- paid + archived shows in Paid
   W1.w.remToInvoice(oldItem.id); await sleep(40);
   W1.w.setEstPaid(c62(W1, 'Old Co').id, oldJob().id, true); await sleep(40);

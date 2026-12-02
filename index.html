@@ -2677,6 +2677,21 @@ function jobsArchToggle(){
   try{ localStorage.setItem(JOBS_ARCH_KEY, jobsArchOpen ? '1' : '0'); }catch(e){}
   renderJobs();
 }
+// the Archive button on an open job: same as the receipt button on its To-Do name (the name goes to To-Invoice and
+// the job is archived); a job with no name on To-Do is just archived
+function jobsArchive(cid, eid){
+  const { e } = jobsFind(cid, eid); if(!e) return;
+  const x = remItems.find(y=>y.list === 'todo' && (y.job === e.id || y.id === e.todo));
+  if(x){
+    remToInvoice(x.id);
+    if(!e.archived){ e.archived = new Date().toISOString(); jobsSave(); renderJobs(); }   // a name without the job's id
+    jobsToast('Archived "' + e.title + '" and moved its name to To-Invoice');
+    return;
+  }
+  e.archived = new Date().toISOString();
+  jobsSave(); renderJobs();
+  jobsToast('Archived "' + e.title + '"');
+}
 function jobsUnarchive(cid, eid){
   const { e } = jobsFind(cid, eid); if(!e) return;
   delete e.archived;
@@ -2708,7 +2723,7 @@ function jobsEstRow(c, e, mode){   // mode: falsy = open job, true = Paid, 'arch
       ? '<button class="jobs-mini" onclick="setEstPaid(' + ids + ',false)" title="Move back to the jobs list">Not paid</button>'
       : inArch
         ? '<button class="jobs-mini" onclick="jobsUnarchive(' + ids + ')" title="Back to the jobs list (and back to To-Do)">Back to list</button>' + paidBtn
-        : paidBtn) +
+        : paidBtn + '<button class="jobs-mini" onclick="jobsArchive(' + ids + ')" title="Move to Archived (its To-Do name goes to To-Invoice)">Archive</button>') +
     '<button class="jobs-mini danger" onclick="deleteEstimate(' + ids + ')">Delete</button>' +
     noteLine +
     '</div>';
