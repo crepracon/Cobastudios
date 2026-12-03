@@ -303,6 +303,19 @@
     .rem-arch-list { display:none; max-height:30vh; overflow-y:auto; padding:4px 10px 4px; }
     .rem-arch.open .rem-arch-list { display:block; }
     .rem-box.arch-open .rem-list { max-height:40vh; }
+    /* v63: On Hold section (same look as Archived, amber): sits between the list and Archived */
+    /* the pause and receipt buttons are stacked so the name keeps its width */
+    .rem-acts { flex:none; display:flex; flex-direction:column; align-items:center; gap:1px; }
+    .rem-acts .rem-mv, .rem-acts .rem-hold-btn { width:26px; height:21px; font-size:13px; }
+    .rem-hold-btn { flex:none; width:26px; height:28px; padding:0; border:none; border-radius:5px; background:transparent; font-size:14px; line-height:1; font-family:inherit; cursor:pointer; opacity:.75; }
+    .rem-hold-btn:hover, .rem-hold-btn:focus-visible { opacity:1; background:#fff7e6; }
+    .rem-hold .rem-arch-head { color:#92400e; }
+    .rem-hold .rem-count { background:#fde9c4; color:#92400e; }
+    .rem-hold .rem-back:hover, .rem-hold .rem-back:focus-visible { color:#1e40af; background:#eff6ff; }
+    .rem-hold-item { background:#fffdf7; padding-left:8px; border-color:#f3e3bd; }
+    .rem-hold-list { max-height:26vh; }
+    .rem-box.hold-open .rem-list { max-height:40vh; }
+    .rem-box.hold-open.arch-open .rem-list { max-height:28vh; }
     .rem-arch-item { background:#fafaf8; padding-left:8px; }
     .rem-arch-item .rem-text { color:#777; }
     .rem-arch-date { background:#ececea; color:#777; border-color:#deded9; }
@@ -1982,6 +1995,11 @@
       </div>
       <div class="rem-list" id="rem-list"></div>
       <div class="rem-undo" id="rem-undo"><span id="rem-undo-msg"></span><button onclick="remUndo()">Undo</button></div>
+      <!-- v63: To-Do names put on hold (pause button) wait here; closed until tapped (per device) -->
+      <div class="rem-arch rem-hold" id="rem-hold">
+        <button type="button" class="rem-arch-head" id="rem-hold-head" onclick="remHoldToggle()" aria-expanded="false" aria-controls="rem-hold-list"><span class="rem-arch-chev"></span>On Hold <span class="rem-count" id="rem-n-hold">0</span><span class="rem-arch-hint" id="rem-hold-hint">tap to show</span></button>
+        <div class="rem-arch-list rem-hold-list" id="rem-hold-list"></div>
+      </div>
       <!-- v59: To-Invoice names marked done (x) are filed here; closed until tapped (per device) -->
       <div class="rem-arch" id="rem-arch">
         <button type="button" class="rem-arch-head" id="rem-arch-head" onclick="remArchToggle()" aria-expanded="false" aria-controls="rem-arch-list"><span class="rem-arch-chev"></span>Archived <span class="rem-count" id="rem-n-arch">0</span><span class="rem-arch-hint" id="rem-arch-hint">tap to show</span></button>
@@ -2681,7 +2699,7 @@ function jobsArchToggle(){
 // the job is archived); a job with no name on To-Do is just archived
 function jobsArchive(cid, eid){
   const { e } = jobsFind(cid, eid); if(!e) return;
-  const x = remItems.find(y=>y.list === 'todo' && (y.job === e.id || y.id === e.todo));
+  const x = remItems.find(y=>(y.list === 'todo' || y.list === REM_HOLD) && (y.job === e.id || y.id === e.todo));   // v63: or on hold
   if(x){
     remToInvoice(x.id);
     if(!e.archived){ e.archived = new Date().toISOString(); jobsSave(); renderJobs(); }   // a name without the job's id
@@ -3217,11 +3235,17 @@ const REM_LISTS = {
   invoice: { ph: 'Add to To-Invoice...', empty: 'Nobody waiting to be invoiced.' }
 };
 const REM_FADE_DAYS = 14;   // v62: dark green (just added) to dark red (14 days old); was 6
+// v63: On Hold. The pause button on a To-Do name files it in the On Hold section under the list (list 'hold');
+// nothing else about the name changes (text, date, place, job ids all kept), so its back button puts it exactly
+// where it was on To-Do. Its job in Jobs & Customers is not touched. No delete on a held name: it only goes back.
+// Pages older than v63 do not know the list and skip held names (they are not lost: the cloud keeps them).
+const REM_HOLD = 'hold';
+const REM_HOLD_KEY = 'coba-reminders-hold-open-v1';   // v63: per device, is the On Hold section open ('1')
 const REM_ARCH = 'archived';                          // v59: the Archived folder (not one of the two lists)
 const REM_ARCH_KEY = 'coba-reminders-arch-open-v1';   // v59: per device, is the Archived folder open ('1')
 const REM_NUMS = ['a', 'pt', 'po'];                   // v59: when archived; To-Do date and place before the move to To-Invoice
 const REM_STRS = ['job', 'cid'];                      // v59: the saved job a name was made for, and its customer
-let remItems = [];                           // { id, list: 'todo' | 'invoice' | 'archived', text, t, o?, a?, pt?, po?, job?, cid? } top of the list first
+let remItems = [];                           // { id, list: 'todo' | 'invoice' | 'hold' | 'archived', text, t, o?, a?, pt?, po?, job?, cid? } top of the list first
 let remOut = { add: {}, del: {}, mov: {}, upd: {} };  // made while the cloud was not connected: id -> item / true / o / item
 let remView = 'todo';                        // which list the box shows (per device)
 let remCloud = null;                         // Map id -> doc data while the cloud list is live
@@ -3231,8 +3255,10 @@ let remUndoJob = null;                       // v60: the To-Do job deleted with 
 let remDrag = null;                          // v48: the drag in progress (the list is not redrawn under it)
 let remArchOpen = false;                     // v59: Archived folder open on this device
 try{ remArchOpen = localStorage.getItem(REM_ARCH_KEY) === '1'; }catch(e){}
+let remHoldOpen = false;                     // v63: On Hold section open on this device
+try{ remHoldOpen = localStorage.getItem(REM_HOLD_KEY) === '1'; }catch(e){}
 
-function remValid(x){ return !!x && typeof x.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(x.id) && ((x.list in REM_LISTS) || x.list === REM_ARCH) && typeof x.text === 'string' && x.text !== ''; }
+function remValid(x){ return !!x && typeof x.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(x.id) && ((x.list in REM_LISTS) || x.list === REM_ARCH || x.list === REM_HOLD) && typeof x.text === 'string' && x.text !== ''; }
 function remHasO(x){ return !!x && typeof x.o === 'number' && isFinite(x.o); }
 // v59: copy the optional fields that are set and well formed (cloud doc <-> this device's copy)
 function remExtra(from, to){
@@ -3317,8 +3343,26 @@ function remReplace(item){
   remSyncJob(item);   // v62: and its job on the left (Archived / back in the list)
   remStore(); remRender();
 }
-function remToInvoice(id){
+// v63: a To-Do name on hold (the pause button), and back again; only the list changes, so it returns to its place
+function remToHold(id){
   const x = remItems.find(y=>y.id === id); if(!x || x.list !== 'todo') return;
+  const before = Object.assign({}, x);
+  remReplace(Object.assign({}, x, { list: REM_HOLD }));
+  remUndoShow(before, 'move', 'Put ' + x.text + ' On Hold');
+}
+function remFromHold(id){
+  const x = remItems.find(y=>y.id === id); if(!x || x.list !== REM_HOLD) return;
+  const before = Object.assign({}, x);
+  remReplace(Object.assign({}, x, { list: 'todo' }));
+  remUndoShow(before, 'move', 'Moved ' + x.text + ' back to To-Do');
+}
+function remHoldToggle(){
+  remHoldOpen = !remHoldOpen;
+  try{ localStorage.setItem(REM_HOLD_KEY, remHoldOpen ? '1' : '0'); }catch(e){}
+  remRender();
+}
+function remToInvoice(id){
+  const x = remItems.find(y=>y.id === id); if(!x || (x.list !== 'todo' && x.list !== REM_HOLD)) return;   // v63: a held name can go straight to To-Invoice (Archive button on its job)
   const before = Object.assign({}, x);
   const inv = remLinks(x, { id: x.id, list: 'invoice', text: x.text, t: Date.now() });   // top of To-Invoice, date restarts
   if(+x.t) inv.pt = +x.t;            // v59: its To-Do date and place, for the move back
@@ -3509,7 +3553,7 @@ function remDropLinked(jobIds, todoIds, cid){
 // a name on To-Invoice (or filed in Archived) = its job is Archived on the left; back on To-Do = back in the list.
 // Every list change goes through remReplace, which calls this, so Undo keeps the two in step too.
 function remSyncJob(item){
-  if(!item || !item.job) return;
+  if(!item || !item.job || item.list === REM_HOLD) return;   // v63: On Hold leaves its job where it is
   const e = remFindJob(item.job, item.cid).e; if(!e) return;
   const want = item.list !== 'todo';
   if(want && !e.archived) e.archived = new Date().toISOString();
@@ -3519,7 +3563,7 @@ function remSyncJob(item){
 }
 // "Back to list" on an archived job: its name goes back to To-Do too (date and place as before the move, if known)
 function remBackToTodoFor(jobId){
-  const x = remItems.find(y=>y.job === jobId && y.list !== 'todo'); if(!x) return;
+  const x = remItems.find(y=>y.job === jobId && y.list !== 'todo' && y.list !== REM_HOLD); if(!x) return;   // v63: a held name stays held
   const back = remLinks(x, { id: x.id, list: 'todo', text: x.text, t: (typeof x.pt === 'number' && isFinite(x.pt) && x.pt > 0) ? x.pt : Date.now() });
   if(typeof x.po === 'number' && isFinite(x.po)) back.o = x.po;
   remReplace(back);
@@ -3721,14 +3765,34 @@ function remRender(){
         '<div class="rem-text">' + jobsEsc(x.text) + '</div>' +
         (x.t ? '<span class="rem-date" data-t="' + (+x.t) + '" style="' + remAgeStyle(x.t, now) + '" title="' + jobsEsc(remAgeTitle(x.t, now)) + '">' + jobsEsc(remDate(x.t)) + '</span>' : '') +
         (x.list === 'todo'
-          ? '<button type="button" class="rem-mv" title="Move to To-Invoice" aria-label="Move ' + jobsEsc(x.text) + ' to To-Invoice" onclick="remToInvoice(\'' + x.id + '\')">&#129534;</button>' +
+          ? '<span class="rem-acts"><button type="button" class="rem-hold-btn" title="Put On Hold" aria-label="Put ' + jobsEsc(x.text) + ' On Hold" onclick="remToHold(\'' + x.id + '\')">&#9208;&#65039;</button>' +
+            '<button type="button" class="rem-mv" title="Move to To-Invoice" aria-label="Move ' + jobsEsc(x.text) + ' to To-Invoice" onclick="remToInvoice(\'' + x.id + '\')">&#129534;</button></span>' +
             '<button class="rem-del" title="Delete" onclick="remDelete(\'' + x.id + '\')">&times;</button></div>'
           // v59: back to To-Do; the x = done, filed in Archived
           : '<button type="button" class="rem-back" title="Back to To-Do" aria-label="Move ' + jobsEsc(x.text) + ' back to To-Do" onclick="remToTodo(\'' + x.id + '\')">&#8617;</button>' +
             '<button class="rem-del" title="Done - file it in Archived" aria-label="Done: archive ' + jobsEsc(x.text) + '" onclick="remArchive(\'' + x.id + '\')">&times;</button></div>')).join('')
     : '<div class="rem-empty">' + REM_LISTS[remView].empty + '</div>';
   if(keep) remFocusGrip(keep);
+  remHoldRender();
   remArchRender();
+}
+// v63: the On Hold section under the list: oldest first like To-Do; rows drawn only while it is open
+function remHoldRender(){
+  const wrap = document.getElementById('rem-hold'); if(!wrap) return;
+  const held = remItems.filter(x=>x.list === REM_HOLD);
+  document.getElementById('rem-n-hold').textContent = held.length;
+  wrap.classList.toggle('open', remHoldOpen);
+  document.getElementById('rem-box').classList.toggle('hold-open', remHoldOpen);
+  document.getElementById('rem-hold-head').setAttribute('aria-expanded', remHoldOpen ? 'true' : 'false');
+  document.getElementById('rem-hold-hint').textContent = remHoldOpen ? 'tap to hide' : 'tap to show';
+  document.getElementById('rem-hold-list').innerHTML = !remHoldOpen ? ''
+    : held.length ? held.map(x=>
+        '<div class="rem-item rem-hold-item" data-id="' + x.id + '">' +
+          '<div class="rem-text">' + jobsEsc(x.text) + '</div>' +
+          (x.t ? '<span class="rem-date rem-arch-date" title="' + jobsEsc(remAgeTitle(x.t, Date.now())) + '">' + jobsEsc(remDate(x.t)) + '</span>' : '') +
+          '<button type="button" class="rem-back" title="Back to To-Do" aria-label="Move ' + jobsEsc(x.text) + ' back to To-Do" onclick="remFromHold(\'' + x.id + '\')">&#8617;</button></div>'
+      ).join('')
+    : '<div class="rem-empty">Nothing on hold. The pause button on a To-Do name puts it here.</div>';
 }
 // v59: the Archived folder at the bottom of the box: newest archived first; rows drawn only while it is open
 function remArchRender(){

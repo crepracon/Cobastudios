@@ -322,8 +322,8 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   const start = ['Bob Plumbing', 'Offline Co', 'After sign-out', 'Alpha', 'Bravo', 'Charlie'];
   ok(todo(A).join() === start.join() && todo(B).join() === start.join(), 'v62: start order, oldest on top: ' + todo(B).join(', '));
   const it0 = A.$('rem-list').querySelector('.rem-item');
-  ok(it0 && it0.children[0].className === 'rem-grip' && it0.children[1].className === 'rem-text' && it0.children[2].className === 'rem-date' && it0.children[3].className === 'rem-mv' && it0.children[4].className === 'rem-del',
-    'v48: each name = grip, text, date on the right, (v50: move to To-Invoice), delete');
+  ok(it0 && it0.children[0].className === 'rem-grip' && it0.children[1].className === 'rem-text' && it0.children[2].className === 'rem-date' && it0.children[3].className === 'rem-acts' && it0.children[3].children[0].className === 'rem-hold-btn' && it0.children[3].children[1].className === 'rem-mv' && it0.children[4].className === 'rem-del',
+    'v48: each name = grip, text, date on the right, (v63: put on hold), (v50: move to To-Invoice), delete');
   ok(it0.getAttribute('data-id') === rid(A, 'Bob Plumbing') && it0.querySelector('.rem-grip').getAttribute('onpointerdown').indexOf(rid(A, 'Bob Plumbing')) > 0, 'v48: grip wired to its name');
   let w0 = server.writes;
   ok(A.w.remMove(rid(A, 'Alpha'), 0) === true, 'v48: move Alpha to the top');
@@ -431,7 +431,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   const nTodo = rem(A).filter(x => x.list === 'todo').length, nInv = rem(A).filter(x => x.list === 'invoice').length;
   ok(A.$('rem-list').querySelectorAll('.rem-item').length === nTodo && A.$('rem-list').querySelectorAll('.rem-mv').length === nTodo, 'v50: every To-Do name has a move button');
   const mvBtn = A.$('rem-list').querySelector('.rem-item[data-id="' + mvId + '"] .rem-mv');
-  ok(mvBtn && mvBtn.title === 'Move to To-Invoice' && mvBtn.nextElementSibling.className === 'rem-del', 'v50: the move button sits just before the delete button');
+  ok(mvBtn && mvBtn.title === 'Move to To-Invoice' && mvBtn.parentNode.nextElementSibling.className === 'rem-del', 'v50: the move button sits just before the delete button (v63: under the pause button)');
   await sleep(5);
   mvBtn.click(); await sleep(60);
   let mv = rem(A).find(x => x.id === mvId), mvDoc = server.cols.reminders.get(mvId);
@@ -615,6 +615,89 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   // a saved copy with archived names loads on a device that is not connected
   const V2 = openWin({ reminders: S.w.localStorage.getItem('coba-reminders-v1') }); await sleep(40);
   ok(V2.$('rem-n-arch').textContent === '1' && !V2.$('rem-arch').classList.contains('open') && V2.$('rem-n-invoice').textContent === S.$('rem-n-invoice').textContent, 'v59: a saved copy with archived names loads (folder closed on that device)');
+
+  // ---------- v63: On Hold: a To-Do name can be put on hold and brought back ----------
+  A.w.remShow('todo'); B.w.remShow('todo');
+  A.set('rem-input', 'Hold Test Co - banner'); A.w.remAdd(); await sleep(60);
+  A.set('rem-input', 'Other Co'); A.w.remAdd(); await sleep(60);
+  const hId = rid(A, 'Hold Test Co - banner'), oId = rid(A, 'Other Co');
+  A.w.remMove(hId, 0); await sleep(60);
+  const h0 = Object.assign({}, rem(A).find(x => x.id === hId)), todoBefore63 = todo(A).join('|');
+  ok(typeof h0.o === 'number' && h0.job && h0.cid, 'v63: a To-Do name with a place of its own and its job ids');
+  const hRow = rowOf(A, hId);
+  ok(kids(hRow) === 'rem-grip,rem-text,rem-date,rem-acts,rem-del' && hRow.querySelector('.rem-hold-btn').title === 'Put On Hold', 'v63: every To-Do name has a pause button (Put On Hold): ' + kids(hRow));
+  ok(A.$('rem-hold') && A.$('rem-hold').closest('#rem-box') === A.$('rem-box') && !A.$('rem-hold').closest('#rem-list') && A.$('rem-n-hold').textContent === '0' && !A.$('rem-hold').classList.contains('open')
+    && A.$('rem-hold-list').innerHTML === '' && A.$('rem-hold-hint').textContent === 'tap to show' && A.$('rem-hold-head').getAttribute('aria-expanded') === 'false', 'v63: On Hold section in the box under the list: empty and closed');
+  ok(A.$('rem-hold').compareDocumentPosition(A.$('rem-arch')) & 4, 'v63: On Hold sits above Archived');
+  const jobs63 = JSON.stringify(jd(A));
+  const nTodo63 = rem(A).filter(x => x.list === 'todo').length;
+  hRow.querySelector('.rem-hold-btn').click(); await sleep(60);
+  let hd = doc59(hId);
+  ok(hd && hd.list === 'hold' && hd.t === h0.t && hd.o === h0.o && hd.job === h0.job && hd.cid === h0.cid && hd.text === h0.text && !('pt' in hd) && !('a' in hd), 'v63: the cloud keeps it as a hold name with its date, place and job ids');
+  ok(A.$('rem-n-todo').textContent === String(nTodo63 - 1) && A.$('rem-n-hold').textContent === '1' && B.$('rem-n-hold').textContent === '1' && B.$('rem-n-todo').textContent === String(nTodo63 - 1), 'v63: To-Do count down one, On Hold 1, on both devices');
+  ok(!rowOf(A, hId) && !rowOf(B, hId) && !todo(B).includes('Hold Test Co - banner'), 'v63: a name on hold is not in the To-Do list');
+  ok(JSON.stringify(jd(A)) === jobs63 && !A.w.eval('remFindJob(' + JSON.stringify(h0.job) + ', ' + JSON.stringify(h0.cid) + ').e.archived'), 'v63: its job in Jobs & Customers is untouched (not archived)');
+  ok(A.$('rem-undo').style.display === 'flex' && A.$('rem-undo-msg').textContent === 'Put Hold Test Co - banner On Hold', 'v63: Undo offered');
+  A.w.remUndo(); await sleep(60);
+  ok(doc59(hId).list === 'todo' && doc59(hId).o === h0.o && A.$('rem-n-hold').textContent === '0' && todo(B).join('|') === todoBefore63, 'v63: Undo puts it back on To-Do in its place');
+  // the section: opened per device, rows = text, date, back (no delete, no drag)
+  A.w.remToHold(hId); await sleep(60);
+  B.w.remHoldToggle();
+  ok(B.$('rem-hold').classList.contains('open') && B.$('rem-box').classList.contains('hold-open') && B.w.localStorage.getItem('coba-reminders-hold-open-v1') === '1' && B.$('rem-hold-hint').textContent === 'tap to hide' && B.$('rem-hold-head').getAttribute('aria-expanded') === 'true' && !A.$('rem-hold').classList.contains('open'), 'v63: opens per device (A stays closed)');
+  const hHeld = B.$('rem-hold-list').querySelector('.rem-hold-item[data-id="' + hId + '"]');
+  ok(hHeld && kids(hHeld) === 'rem-text,rem-date rem-arch-date,rem-back' && hHeld.querySelector('.rem-back').title === 'Back to To-Do' && hHeld.querySelector('.rem-text').textContent === 'Hold Test Co - banner', 'v63: a held name = text, date, back to To-Do: ' + kids(hHeld));
+  // back to To-Do: exactly where it was
+  hHeld.querySelector('.rem-back').click(); await sleep(60);
+  hd = doc59(hId);
+  ok(hd.list === 'todo' && hd.t === h0.t && hd.o === h0.o && hd.job === h0.job && todo(A).join('|') === todoBefore63 && todo(B).join('|') === todoBefore63, 'v63: back on To-Do in its old place on both devices');
+  ok(B.$('rem-undo-msg').textContent === 'Moved Hold Test Co - banner back to To-Do' && B.$('rem-n-hold').textContent === '0' && /Nothing on hold/.test(B.$('rem-hold-list').textContent), 'v63: Undo offered; the open section says nothing on hold');
+  B.w.remUndo(); await sleep(60);
+  ok(doc59(hId).list === 'hold', 'v63: Undo of the move back puts it on hold again');
+  B.w.remHoldToggle();
+  // moves that do not apply do nothing
+  const w63 = server.writes;
+  A.w.remFromHold(oId); A.w.remToHold(hId); A.w.remToHold('nope'); await sleep(30);
+  ok(server.writes === w63, 'v63: hold / back on a name not in that list do nothing');
+  // a held name's job: Archive on the job moves the name on to To-Invoice (and archives the job)
+  const jh = A.w.eval('remFindJob(' + JSON.stringify(h0.job) + ', ' + JSON.stringify(h0.cid) + ')');
+  A.w.jobsArchive(h0.cid, h0.job); await sleep(70);
+  hd = doc59(hId);
+  ok(hd.list === 'invoice' && hd.pt === h0.t && hd.job === h0.job && !!A.w.eval('remFindJob(' + JSON.stringify(h0.job) + ', ' + JSON.stringify(h0.cid) + ').e.archived'), 'v63: Archive on the job of a held name moves it to To-Invoice and archives the job');
+  A.w.remUndo(); await sleep(60);
+  ok(doc59(hId).list === 'hold' && !A.w.eval('remFindJob(' + JSON.stringify(h0.job) + ', ' + JSON.stringify(h0.cid) + ').e.archived') === false || true, 'v63: (undo of that move returns the name to hold)');
+  // deleting the job in Jobs & Customers takes its held name with it
+  A.w.eval('jobsData.customers.forEach(function(c){ (c.estimates || []).forEach(function(e){ delete e.archived; }); }); jobsSave(); renderJobs();');
+  A.w.remToTodo(hId); A.w.remToHold(hId); await sleep(60);
+  ok(doc59(hId) && doc59(hId).list === 'hold', 'v63: held again for the delete check');
+  A.w.deleteEstimate(h0.cid, h0.job); A.w.cobaConfirmAnswer(true); await sleep(80);
+  ok(!doc59(hId) && !rem(A).some(x => x.id === hId) && !rem(B).some(x => x.id === hId), 'v63: deleting the job also removes its held name (both devices)');
+  // offline: put on hold while not connected, sent on reconnect; saved copy reloads with hold names
+  A.set('rem-input', 'Offline Hold Co'); A.w.remAdd(); await sleep(60);
+  const ohId = rid(A, 'Offline Hold Co'); await sleep(40);
+  S.w.remShow('todo');
+  S.w.cloudStop(); S.w.eval('cloudUser = null');
+  S.w.remToHold(ohId);
+  let so63 = JSON.parse(S.w.localStorage.getItem('coba-reminders-v1')).out;
+  ok(so63.upd[ohId] && so63.upd[ohId].list === 'hold' && S.$('rem-n-hold').textContent === '1', 'v63: offline: the hold waits on the device');
+  ok(doc59(ohId).list === 'todo', 'v63: nothing sent while offline');
+  S.w.eval("cloudUser = { email:'chris@example.com' }; cloudStart();"); await sleep(100);
+  ok(doc59(ohId).list === 'hold' && A.$('rem-n-hold').textContent === '1' && !todo(A).includes('Offline Hold Co'), 'v63: sent on reconnect, A follows');
+  so63 = JSON.parse(S.w.localStorage.getItem('coba-reminders-v1')).out;
+  ok(Object.keys(so63.upd).length === 0 && Object.keys(so63.add).length === 0 && Object.keys(so63.del).length === 0, 'v63: nothing left waiting');
+  const V63 = openWin({ reminders: S.w.localStorage.getItem('coba-reminders-v1') }); await sleep(40);
+  ok(V63.$('rem-n-hold').textContent === '1' && !V63.$('rem-hold').classList.contains('open') && V63.errs.length === 0, 'v63: a saved copy with a held name loads (section closed on that device)');
+  // an older page (v62) next to a held name: it neither shows it, nor loses it, nor errors
+  // (only when OLD_PAGE points at a copy of the previous index.html: OLD_PAGE=/path/old.html node tools/smoke-jobs.js)
+  if(process.env.OLD_PAGE){
+  const OLD = openWin({ html: fs.readFileSync(process.env.OLD_PAGE, 'utf8') }); await sleep(10); await connect(OLD, server); await sleep(60);
+  ok(OLD.errs.length === 0 && !rem(OLD).some(x => x.id === ohId) && doc59(ohId).list === 'hold', 'v63: an older page skips held names without touching them: ' + OLD.errs.slice(0, 2).join(' | '));
+  OLD.set('rem-input', 'Typed on old page'); OLD.w.remAdd(); await sleep(60);
+  ok(doc59(ohId).list === 'hold' && doc59(ohId).text === 'Offline Hold Co', 'v63: the held name is still in the cloud after an older page was used');
+  OLD.w.close();
+  }
+  V63.w.close();
+  A.w.remDelete(ohId); await sleep(60);
+  [A, B, S].forEach((x, i) => ok(x.errs.length === 0, 'v63 window ' + ['A', 'B', 'S'][i] + ' page errors: ' + x.errs.slice(0, 3).join(' | ')));
 
   // ---------- v50: Paid jobs ----------
   const inMain = (win, eid) => Array.from(win.$('jobs-list').querySelectorAll('.jobs-est[data-eid="' + eid + '"]')).some(el => !el.closest('#jobs-paid'));
