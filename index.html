@@ -928,7 +928,7 @@
       <div class="w-layout">
         <div class="w-menu">
           <h2 style="margin:0 0 8px">Walk-ins</h2>
-          <div class="w-intro">Quick counter jobs: copies, scans and one-off prints. Tap an item to add it to the sale; tap again for one more, or type the quantity. Every price can be changed on the sale. Prices are 3 times what Staples and others charge (Nov 2026) &mdash; see <b>Prices &amp; where they come from</b> below.</div>
+          <div class="w-intro">Quick counter jobs: copies, scans and one-off prints. Tap an item to add it to the sale; tap again for one more, or type the quantity. Every price can be changed on the sale. Prices are 1.5 times what Staples Canada charges (Dec 2026), a little above Staples &mdash; see <b>Prices &amp; where they come from</b> below.</div>
           <div class="sec-title">Copies &amp; prints <span style="font-weight:400;color:#888;font-size:12px">price per sheet, on plain paper</span></div>
           <div class="scroll-x">
             <table class="w-copy">
@@ -4215,7 +4215,11 @@ function notesMerge(base, a, b){
 //   photo prints and posters = Staples Canada same-day; scan = median of UPS Canada and US guides
 // v48 (Nov 16 2026): Chris tripled every walk-in price. W_BASE_BREAKS / W_BASE_OTHER keep the
 // market-based prices above; W_BREAKS / W_OTHER (used everywhere else) are W_X times those.
-const W_HST = 0.13, W_FX = 1.4122, W_X = 3;
+// v63 (Dec 2 2026): Chris: "I want it to reflect Staples pricing ... slightly higher, even 0.5 x higher on all
+// of their prices". So W_BASE_* are now Staples Canada's own prices (copies per printed side, tiers by sides
+// in the order; photos and posters same-day; scan and file fee have no Staples Canada price, so they keep the
+// market-based $1.00 / $2.00) and W_X = 1.5, rounded to the cent.
+const W_HST = 0.13, W_FX = 1.4122, W_X = 1.5;
 const W_KEY = 'coba-walkin-v1';
 const W_NL = String.fromCharCode(10);
 // v49: top-left lines and HST number as on the Coba Studios invoice (Nov 2026)
@@ -4225,13 +4229,13 @@ const W_HST_DEFAULT = '822863999RT0001';   // v45: Coba Studios' GST/HST number,
 // as unchanged, so that device prints the invoice's lines too; anything Chris typed himself is kept
 const W_BIZ_V44 = ['Coba Studios', 'Brockville, ON', 'cobastudios.com'].join(W_NL), W_HST_V45 = '822863999 RT0001';
 const W_SIZES = [ ['let', 'Letter', '8.5x11'], ['leg', 'Legal', '8.5x14'], ['tab', 'Tabloid', '11x17 / 12x18 / 13x19'] ];   // v61: 12x18 and 13x19 at the tabloid price
-const W_BASE_BREAKS = {   // [from quantity, market-based $ a sheet printed 1-sided]
-  'bw-let':  [[1, 0.40], [51, 0.30], [201, 0.20], [501, 0.15], [1001, 0.10]],
-  'bw-leg':  [[1, 0.50], [51, 0.40], [201, 0.30], [501, 0.20], [1001, 0.15]],
-  'bw-tab':  [[1, 0.80], [51, 0.70], [201, 0.60], [501, 0.50], [1001, 0.45]],
-  'col-let': [[1, 0.90], [11, 0.80], [200, 0.70]],
-  'col-leg': [[1, 0.90], [11, 0.90], [200, 0.80]],   // v47: 11+ and 200+ raised to the cheaper of Staples Canada and The UPS Store
-  'col-tab': [[1, 1.50], [11, 1.00], [200, 0.80]]    // v47: same (were 0.80 / 0.65, below both)
+const W_BASE_BREAKS = {   // v63: [from this many printed SIDES in the order, Staples Canada's $ a side] (before v63: market-based $ a sheet by sheet count)
+  'bw-let':  [[1, 0.23], [500, 0.13], [1000, 0.11], [10000, 0.09], [20000, 0.07]],
+  'bw-leg':  [[1, 0.26], [500, 0.14], [1000, 0.09], [20000, 0.08]],   // as on their page: 0.09 from 1,000, 0.08 from 20,000
+  'bw-tab':  [[1, 0.30], [500, 0.18], [1000, 0.13], [10000, 0.10], [20000, 0.08]],
+  'col-let': [[1, 0.63], [500, 0.51], [1000, 0.45], [3000, 0.36], [5000, 0.31], [8000, 0.23]],
+  'col-leg': [[1, 0.90], [500, 0.65], [1000, 0.60], [3000, 0.42], [5000, 0.32], [8000, 0.26]],
+  'col-tab': [[1, 1.00], [500, 0.96], [1000, 0.91], [3000, 0.73], [5000, 0.64], [8000, 0.58]]
 };
 const W_BASE_OTHER = [
   { k: 'ph-4x6',   g: 'photo', name: 'Photo print 4x6',  price: 0.36 },
@@ -4245,7 +4249,7 @@ const W_BASE_OTHER = [
   { k: 'custom',   g: 'other', name: 'Custom item',      price: 0 }
 ];
 // the prices charged: W_X times the market-based ones, to the cent
-function wTimes(n){ return Math.round(n * W_X * 100) / 100; }
+function wTimes(n){ return Math.round(n * W_X * 100 + 1e-6) / 100; }   // v63: + 1e-6 so a half cent (0.345) rounds up
 const W_BREAKS = {};
 Object.keys(W_BASE_BREAKS).forEach(k=>{ W_BREAKS[k] = W_BASE_BREAKS[k].map(b=>[b[0], wTimes(b[1])]); });
 const W_OTHER = W_BASE_OTHER.map(x=>Object.assign({}, x, { price: wTimes(x.price) }));
@@ -4279,8 +4283,9 @@ function wUnit(k, q){
   const it = wItem(k); if(!it) return 0;
   if(!it.copy) return it.price;
   const br = W_BREAKS[it.copy];
+  const n = q * it.sides;   // v63: Staples counts printed sides (2-sided = 2 sides), so the break is by sides
   let p = br[0][1];
-  br.forEach(b=>{ if(q >= b[0]) p = b[1]; });
+  br.forEach(b=>{ if(n >= b[0]) p = b[1]; });
   return Math.round(p * it.sides * 100) / 100;
 }
 function wMenuBuild(){
@@ -4290,22 +4295,21 @@ function wMenuBuild(){
       const k = ink + '-' + s[0] + '-' + sd;
       return '<td><button class="w-pbtn' + (ink === 'col' ? ' col' : '') + '" title="' + jobsEsc(wItem(k).name) + '" onclick="wAdd(\'' + k + '\')">' + wMoney(wUnit(k, 1)) + '</button></td>';
     }).join('')).join('') + '</tr>').join('');
-  const br = c=>W_BREAKS[c].slice(1).map(b=>b[0] + '+ ' + wMoney(b[1])).join(', ');
-  document.getElementById('w-breaks').innerHTML = 'Cheaper by the sheet as the quantity goes up (applied as you type it): B&amp;W letter ' + br('bw-let') +
+  const br = c=>W_BREAKS[c].slice(1, 3).map(b=>b[0] + '+ sides ' + wMoney(b[1])).join(', ');
+  document.getElementById('w-breaks').innerHTML = 'Cheaper a side as the order gets bigger, as at Staples (applied as you type the quantity; a 2-sided sheet is 2 sides): B&amp;W letter ' + br('bw-let') +
     ' &middot; colour letter ' + br('col-let') + '. 2-sided is double the 1-sided price. Other sizes: see the table below.';
   ['photo', 'other'].forEach(g=>{
     document.getElementById('w-btns-' + g).innerHTML = W_OTHER.filter(x=>x.g === g).map(x=>
       '<button class="w-ibtn" onclick="wAdd(\'' + x.k + '\')"><b>' + jobsEsc(x.name) + '</b><span>' + (x.k === 'custom' ? 'you type the price' : wMoney(x.price)) + '</span></button>').join('');
   });
   const fixed = ks=>ks.map(k=>wMoney(W_OTHER.find(x=>x.k === k).price)).join(' / ');
-  const yours = k=> W_BREAKS[k] ? W_BREAKS[k].map((b, i)=>(i ? b[0] + '+ ' : '') + wMoney(b[1])).join('; ')
+  const yours = k=> W_BREAKS[k] ? W_BREAKS[k].map((b, i)=>(i ? b[0] + '+ sides ' : '') + wMoney(b[1])).join('; ')
     : k === 'ph' ? fixed(['ph-4x6', 'ph-5x7', 'ph-8x10']) : k === 'po' ? fixed(['po-12x18', 'po-18x24', 'po-24x36']) : fixed([k]);
   document.getElementById('w-src-body').innerHTML = '<div class="scroll-x"><table><thead><tr><th>Item</th><th>Your price</th><th>Staples Canada</th><th>Staples US, in CAD</th><th>The UPS Store Canada</th></tr></thead><tbody>' +
     W_SRC.map(r=>'<tr><td><b>' + jobsEsc(r[1]) + '</b></td><td>' + jobsEsc(yours(r[0])) + '</td><td>' + jobsEsc(r[2]) + '</td><td>' + jobsEsc(r[3]) + '</td><td>' + jobsEsc(r[4]) + '</td></tr>').join('') +
-    '</tbody></table></div><div class="w-note">Your prices are ' + W_X + ' times the market-based prices worked out from these sources (raised Nov 16 2026). ' +
+    '</tbody></table></div><div class="w-note">Your prices are ' + W_X + ' times Staples Canada&#39;s (set Dec 2 2026; they were 3 times the market-based prices from Nov 16), to the cent. Scans and the file fee have no Staples Canada price: they are ' + W_X + ' times $1.00 and $2.00 (The UPS Store charges $1.50 a scan). ' +
     'Checked Nov 13 2026 on staplescopyandprint.ca, staples.ca, staples.com and The UPS Store Canada&#39;s online price list. ' +
-    'US prices converted at 1.4122 (mid-market rate, Nov 10 2026). Copies: the market-based price at the first quantity break is the median of the sources, rounded; ' +
-    'the cheaper ones for bigger quantities follow The UPS Store&#39;s steps, and none is below both Staples Canada and The UPS Store at that quantity. ' +
+    'US prices converted at 1.4122 (mid-market rate, Nov 10 2026). Copies: Staples Canada&#39;s price a side and its quantity steps (by printed sides, so 250 two-sided sheets = 500 sides). ' +
     'Staples Canada charges copies per printed side (2-sided = 2 sides), cheaper from 500 sides in the order, plus $2.99 per same-day order ($1.99 for 1-4 business days); ' +
     'from their document printing page and price tool (Brockville store), Nov 13 2026. ' +
     'Photo prints and posters are Staples Canada&#39;s same-day prices. The scan price leans on US price guides, the weakest source here.</div>';

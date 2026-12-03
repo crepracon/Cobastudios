@@ -51,45 +51,47 @@ const typeQty = (X, id, q) => { X.set(id + '-q', q); X.w.wQty(id); };
   // ---------- menu ----------
   const pb = Array.from(A.w.document.querySelectorAll('#w-copy-body .w-pbtn')).map(b => b.textContent);
   ok(pb.length === 12, '12 copy buttons (3 sizes x B&W/colour x 1/2-sided): ' + pb.length);
-  ok(pb.slice(0, 4).join(' ') === '$1.20 $2.40 $2.70 $5.40', 'letter row: ' + pb.slice(0, 4).join(' '));
-  ok(pb.slice(8, 12).join(' ') === '$2.40 $4.80 $4.50 $9.00', '11x17 row: ' + pb.slice(8, 12).join(' '));
+  ok(pb.slice(0, 4).join(' ') === '$0.35 $0.70 $0.95 $1.90', 'letter row: ' + pb.slice(0, 4).join(' '));
+  ok(pb.slice(8, 12).join(' ') === '$0.45 $0.90 $1.50 $3.00', '11x17 row: ' + pb.slice(8, 12).join(' '));
   // v61: the Tabloid row also covers 12x18 and 13x19, at the same prices
   const rowHeads = Array.from(A.w.document.querySelectorAll('#w-copy-body th.w-row')).map(th => th.textContent.replace(/\s+/g, ' ').trim());
   ok(rowHeads.join(' | ') === 'Letter 8.5x11 | Legal 8.5x14 | Tabloid 11x17 / 12x18 / 13x19', 'v61: the Tabloid row says 11x17 / 12x18 / 13x19: ' + rowHeads.join(' | '));
-  ok(A.w.wItem('col-tab-2').name === 'Colour 11x17 / 12x18 / 13x19, 2-sided' && A.w.wUnit('col-tab-2', 1) === 9 && A.w.wUnit('bw-tab-1', 1) === 2.4,
+  ok(A.w.wItem('col-tab-2').name === 'Colour 11x17 / 12x18 / 13x19, 2-sided' && A.w.wUnit('col-tab-2', 1) === 3 && A.w.wUnit('bw-tab-1', 1) === 0.45,
     'v61: a tabloid sale line reads "' + A.w.wItem('col-tab-2').name + '", same price as before');
   ok(A.w.document.querySelectorAll('#w-btns-photo .w-ibtn').length === 6 && A.w.document.querySelectorAll('#w-btns-other .w-ibtn').length === 3, 'photo / poster and other buttons');
   ok(A.w.document.querySelectorAll('#w-src-body tbody tr').length === A.w.eval('W_SRC.length'), 'sources table has a row per price');
-  ok(/51\+ \$0\.90/.test(A.$('w-breaks').textContent), 'quantity breaks shown under the copy table');
-  // v47: Staples Canada's real copy prices (per printed side, tiers by sides in the order) and The UPS Store's list,
-  // as captured Nov 13 2026. No walk-in copy price may be below BOTH at any quantity.
+  ok(/500\+ sides \$0\.20/.test(A.$('w-breaks').textContent), 'quantity breaks shown under the copy table');
+  // v47: Staples Canada's real copy prices (per printed side, tiers by sides in the order), as captured Nov 13 2026.
+  // v63: Chris: "reflect Staples pricing ... even 0.5 x higher on all of their prices": every copy price = Staples Canada x 1.5, to the cent.
   const STP = { 'bw-let': [[1, .23], [500, .13], [1000, .11], [10000, .09], [20000, .07]], 'bw-leg': [[1, .26], [500, .14], [1000, .09], [20000, .08]],
     'bw-tab': [[1, .30], [500, .18], [1000, .13], [10000, .10], [20000, .08]], 'col-let': [[1, .63], [500, .51], [1000, .45], [3000, .36], [5000, .31], [8000, .23]],
     'col-leg': [[1, .90], [500, .65], [1000, .60], [3000, .42], [5000, .32], [8000, .26]], 'col-tab': [[1, 1.00], [500, .96], [1000, .91], [3000, .73], [5000, .64], [8000, .58]] };
-  const UPS = { 'bw-let': [[1, .40], [51, .30], [201, .20], [501, .15], [1001, .10]], 'bw-leg': [[1, .50], [51, .40], [201, .30], [501, .20], [1001, .15]],
-    'bw-tab': [[1, .80], [51, .70], [201, .60], [501, .50], [1001, .45]], 'col-let': [[1, .90], [11, .80], [200, .70]], 'col-leg': [[1, 1.00], [11, .90], [200, .80]], 'col-tab': [[1, 1.85], [11, 1.00], [200, .80]] };
   const at = (L, q) => L.reduce((p, b) => q >= b[0] ? b[1] : p, L[0][1]);
-  const W = A.w.eval('JSON.parse(JSON.stringify(W_BREAKS))'), under = [];
+  const W = A.w.eval('JSON.parse(JSON.stringify(W_BREAKS))'), off63 = [];
   Object.keys(STP).forEach(k => {
-    const qs = [].concat(W[k], STP[k], UPS[k]).map(b => b[0]);
-    qs.forEach(q => { if (at(W[k], q) < Math.min(at(STP[k], q), at(UPS[k], q)) - 1e-9) under.push(k + ' at ' + q + ': ' + at(W[k], q)); });
+    [1, 2, 11, 12, 100, 499, 500, 501, 999, 1000, 2999, 3000, 4999, 5000, 7999, 8000, 9999, 10000, 19999, 20000, 50000].forEach(q => {
+      if (Math.abs(at(W[k], q) - Math.round(at(STP[k], q) * 150 + 1e-6) / 100) > 1e-9) off63.push(k + ' at ' + q + ' sides: ' + at(W[k], q));
+    });
   });
-  ok(under.length === 0, 'v47: no copy price below both Staples Canada and The UPS Store: ' + under.join(', '));
-  ok(A.w.wUnit('col-leg-1', 11) === 2.7 && A.w.wUnit('col-leg-1', 200) === 2.4 && A.w.wUnit('col-tab-1', 11) === 3 && A.w.wUnit('col-tab-1', 200) === 2.4 && A.w.wUnit('col-tab-2', 11) === 6,
-    'v47 x 3: colour legal 11+ $2.70 / 200+ $2.40, colour 11x17 11+ $3.00 / 200+ $2.40 (2-sided $6.00)');
-  ok(A.w.wUnit('bw-let-1', 1) === 1.2 && A.w.wUnit('bw-let-1', 51) === 0.9 && A.w.wUnit('col-let-1', 11) === 2.4 && A.w.wUnit('col-leg-1', 1) === 2.7 && A.w.wUnit('col-tab-1', 1) === 4.5 && A.w.wUnit('bw-tab-1', 1) === 2.4,
-    'v48: every other copy price is 3 x its v47 price');
+  ok(off63.length === 0, 'v63: every copy price is Staples Canada x 1.5 at every quantity step: ' + off63.join(', '));
+  ok(A.w.wUnit('bw-let-1', 1) === 0.35 && A.w.wUnit('col-let-1', 1) === 0.95 && A.w.wUnit('col-leg-1', 1) === 1.35 && A.w.wUnit('col-tab-1', 1) === 1.5 && A.w.wUnit('bw-tab-1', 1) === 0.45 && A.w.wUnit('bw-leg-1', 1) === 0.39,
+    'v63: first-step copy prices = Staples Canada x 1.5');
+  // the break is by printed sides: 250 two-sided sheets = 500 sides = the cheaper step, 250 one-sided sheets are not
+  ok(A.w.wUnit('bw-let-1', 250) === 0.35 && A.w.wUnit('bw-let-1', 500) === 0.2 && A.w.wUnit('bw-let-2', 249) === 0.7 && A.w.wUnit('bw-let-2', 250) === 0.4 && A.w.wUnit('col-let-2', 250) === 1.54,
+    'v63: quantity steps count printed sides (2-sided sheet = 2 sides)');
+  // the example Chris raised: 20 one-sided letter prints were $24 B&W / $48 colour; now Staples $4.60 / $12.60 x 1.5 to the cent
+  ok(Math.round(A.w.wUnit('bw-let-1', 20) * 20 * 100) / 100 === 7 && Math.round(A.w.wUnit('col-let-1', 20) * 20 * 100) / 100 === 19, 'v63: 20 letter prints, 1 side: $7.00 B&W, $19.00 colour');
   // v48: the market-based tables are the v47 prices; what is charged is exactly 3 x those, to the cent
   const BB = A.w.eval('JSON.parse(JSON.stringify(W_BASE_BREAKS))'), BO = A.w.eval('JSON.parse(JSON.stringify(W_BASE_OTHER))'), WO = A.w.eval('JSON.parse(JSON.stringify(W_OTHER))');
-  ok(A.w.eval('W_X') === 3 && JSON.stringify(BB['bw-let']) === '[[1,0.4],[51,0.3],[201,0.2],[501,0.15],[1001,0.1]]' && BB['col-tab'][0][1] === 1.5 && BO.find(x => x.k === 'po-24x36').price === 31.99,
-    'v48: market-based prices kept as they were in v47');
+  ok(A.w.eval('W_X') === 1.5 && JSON.stringify(BB['bw-let']) === '[[1,0.23],[500,0.13],[1000,0.11],[10000,0.09],[20000,0.07]]' && BB['col-tab'][0][1] === 1 && BO.find(x => x.k === 'po-24x36').price === 31.99,
+    'v63: the base tables are Staples Canada\'s own prices');
   const off = [];
-  Object.keys(BB).forEach(k => BB[k].forEach((b, i) => { if (W[k][i][0] !== b[0] || Math.abs(W[k][i][1] - Math.round(b[1] * 300) / 100) > 1e-9) off.push(k + ' ' + b[0]); }));
-  BO.forEach((x, i) => { if (WO[i].k !== x.k || Math.abs(WO[i].price - Math.round(x.price * 300) / 100) > 1e-9) off.push(x.k); });
-  ok(off.length === 0 && Object.keys(W).length === Object.keys(BB).length && WO.length === BO.length, 'v48: every walk-in price is 3 x its market-based price: ' + off.join(', '));
-  ok(A.w.wUnit('ph-4x6', 1) === 1.08 && A.w.wUnit('ph-8x10', 1) === 14.55 && A.w.wUnit('po-24x36', 1) === 95.97 && A.w.wUnit('scan', 1) === 3 && A.w.wUnit('file', 1) === 6 && A.w.wUnit('custom', 1) === 0,
-    'v48: photo prints, posters, scan and file fee tripled; custom item still typed');
-  ok(/3 times the market-based prices/.test(A.$('w-src-body').textContent) && /3 times what Staples/.test(A.$('panel-walkin').textContent), 'v48: the tab says prices are 3 times the market');
+  Object.keys(BB).forEach(k => BB[k].forEach((b, i) => { if (W[k][i][0] !== b[0] || Math.abs(W[k][i][1] - Math.round(b[1] * 150 + 1e-6) / 100) > 1e-9) off.push(k + ' ' + b[0]); }));
+  BO.forEach((x, i) => { if (WO[i].k !== x.k || Math.abs(WO[i].price - Math.round(x.price * 150 + 1e-6) / 100) > 1e-9) off.push(x.k); });
+  ok(off.length === 0 && Object.keys(W).length === Object.keys(BB).length && WO.length === BO.length, 'v63: every walk-in price is 1.5 x its base price: ' + off.join(', '));
+  ok(A.w.wUnit('ph-4x6', 1) === 0.54 && A.w.wUnit('ph-8x10', 1) === 7.28 && A.w.wUnit('po-24x36', 1) === 47.99 && A.w.wUnit('scan', 1) === 1.5 && A.w.wUnit('file', 1) === 3 && A.w.wUnit('custom', 1) === 0,
+    'v63: photo prints, posters (Staples Canada same-day x 1.5), scan and file fee; custom item still typed');
+  ok(/1\.5 times Staples Canada/.test(A.$('w-src-body').textContent) && /1\.5 times what Staples Canada charges/.test(A.$('panel-walkin').textContent), 'v63: the tab says prices are 1.5 times Staples Canada');
   const srcTxt = A.$('w-src-body').textContent;
   ok(/\$0\.23 a side; \$0\.13 from 500 sides/.test(srcTxt) && /\$1\.00 a side/.test(srcTxt) && /\$2\.99 per same-day order/.test(srcTxt) && !/from&quot; prices|treat those as rough/.test(srcTxt),
     'v47: sources table shows Staples Canada per-side prices and the same-day fee');
@@ -98,24 +100,24 @@ const typeQty = (X, id, q) => { X.set(id + '-q', q); X.w.wQty(id); };
   // ---------- tap to add, quantity breaks ----------
   A.w.wAdd('bw-let-1');
   let L = lines(A);
-  ok(L.length === 1 && val(A, L[0], 'q') === '1' && val(A, L[0], 'p') === '1.20' && /^B&W 8\.5x11, 1-sided$/.test(val(A, L[0], 'd')), 'B&W letter added at $1.20');
+  ok(L.length === 1 && val(A, L[0], 'q') === '1' && val(A, L[0], 'p') === '0.35' && /^B&W 8\.5x11, 1-sided$/.test(val(A, L[0], 'd')), 'B&W letter added at $0.35');
   A.w.wAdd('bw-let-1');
   ok(lines(A).length === 1 && val(A, L[0], 'q') === '2', 'tapping again adds one more on the same line');
-  typeQty(A, L[0], 60);  ok(val(A, L[0], 'p') === '0.90', '60 sheets: $' + val(A, L[0], 'p'));
-  typeQty(A, L[0], 250); ok(val(A, L[0], 'p') === '0.60', '250 sheets: $' + val(A, L[0], 'p'));
-  typeQty(A, L[0], 1500); ok(val(A, L[0], 'p') === '0.30' && A.$(L[0] + '-t').textContent === '$450.00', '1500 sheets: $0.30 = ' + A.$(L[0] + '-t').textContent);
-  typeQty(A, L[0], 10); ok(val(A, L[0], 'p') === '1.20' && A.$(L[0] + '-t').textContent === '$12.00', 'back to 10: $1.20');
+  typeQty(A, L[0], 60);  ok(val(A, L[0], 'p') === '0.35', '60 sheets: $' + val(A, L[0], 'p'));
+  typeQty(A, L[0], 600); ok(val(A, L[0], 'p') === '0.20', '600 sheets (600 sides): $' + val(A, L[0], 'p'));
+  typeQty(A, L[0], 1500); ok(val(A, L[0], 'p') === '0.17' && A.$(L[0] + '-t').textContent === '$255.00', '1500 sheets: $0.17 = ' + A.$(L[0] + '-t').textContent);
+  typeQty(A, L[0], 10); ok(val(A, L[0], 'p') === '0.35' && A.$(L[0] + '-t').textContent === '$3.50', 'back to 10: $0.35');
   A.w.wAdd('bw-let-2'); L = lines(A);
-  typeQty(A, L[1], 60); ok(val(A, L[1], 'p') === '1.80', '2-sided is double: 60 sheets $' + val(A, L[1], 'p'));
+  typeQty(A, L[1], 60); ok(val(A, L[1], 'p') === '0.70', '2-sided is double: 60 sheets $' + val(A, L[1], 'p'));
   A.w.wAdd('col-let-1'); L = lines(A);
-  typeQty(A, L[2], 12); ok(val(A, L[2], 'p') === '2.40', 'colour letter 12: $' + val(A, L[2], 'p'));
-  typeQty(A, L[2], 250); ok(val(A, L[2], 'p') === '2.10', 'colour letter 250: $' + val(A, L[2], 'p'));
+  typeQty(A, L[2], 12); ok(val(A, L[2], 'p') === '0.95', 'colour letter 12: $' + val(A, L[2], 'p'));
+  typeQty(A, L[2], 600); ok(val(A, L[2], 'p') === '0.77', 'colour letter 600: $' + val(A, L[2], 'p'));
   // a typed price is kept when the quantity changes
   A.set(L[2] + '-p', '0.55'); A.w.wPrice(L[2]);
   typeQty(A, L[2], 5); ok(val(A, L[2], 'p') === '0.55' && A.$(L[2] + '-t').textContent === '$2.75', 'typed price kept: 5 x $0.55 = ' + A.$(L[2] + '-t').textContent);
   // photo print, custom item
   A.w.wAdd('ph-5x7'); A.w.wAdd('ph-5x7'); A.w.wAdd('ph-5x7'); L = lines(A);
-  ok(val(A, L[3], 'q') === '3' && val(A, L[3], 'p') === '3.87', 'three 5x7 prints at $3.87');
+  ok(val(A, L[3], 'q') === '3' && val(A, L[3], 'p') === '1.94', 'three 5x7 prints at $1.94');
   A.w.wAdd('custom'); L = lines(A);
   ok(L.length === 5 && val(A, L[4], 'd') === '' && val(A, L[4], 'p') === '0.00' && A.w.document.activeElement.id === L[4] + '-d', 'custom item: blank line, cursor in the description');
   A.set(L[4] + '-d', 'Laminate <b>menu</b>'); A.set(L[4] + '-p', '3'); A.w.wPrice(L[4]);
@@ -123,8 +125,8 @@ const typeQty = (X, id, q) => { X.set(id + '-q', q); X.w.wQty(id); };
   A.w.wRemove(lines(A)[5]); ok(lines(A).length === 5, 'remove a line');
 
   // ---------- totals ----------
-  // 10 x 1.20 + 60 x 1.80 + 5 x 0.55 + 3 x 3.87 + 1 x 3.00 = 12 + 108 + 2.75 + 11.61 + 3 = 137.36; HST 17.86; total 155.22
-  ok(A.$('w-sub').textContent === '$137.36' && A.$('w-hst').textContent === '$17.86' && A.$('w-grand').textContent === '$155.22', 'totals: ' + [A.$('w-sub'), A.$('w-hst'), A.$('w-grand')].map(e => e.textContent).join(' / '));
+  // 10 x 0.35 + 60 x 0.70 + 5 x 0.55 + 3 x 1.94 + 1 x 3.00 = 3.50 + 42 + 2.75 + 5.82 + 3 = 57.07; HST 7.42; total 64.49
+  ok(A.$('w-sub').textContent === '$57.07' && A.$('w-hst').textContent === '$7.42' && A.$('w-grand').textContent === '$64.49', 'totals: ' + [A.$('w-sub'), A.$('w-hst'), A.$('w-grand')].map(e => e.textContent).join(' / '));
   ok(A.$('w-count').textContent === '5 items' && A.$('w-lines-table').style.display === '', 'sale header counts 5 items');
 
   // ---------- receipt: print ----------
@@ -144,16 +146,16 @@ const typeQty = (X, id, q) => { X.set(id + '-q', q); X.w.wQty(id); };
   ok(A.w.document.getElementById('w-logo').tagName === 'TEMPLATE' && !A.w.document.querySelector('.wrapper svg[aria-label^="Coba Studios"]'), 'v49: logo kept in a template, not shown on the page');
   ok(rc.querySelector('.r-to .r-h').textContent === 'Sold to' && rc.querySelector('.r-to .r-b').textContent === 'Riverfront Dental', 'v49: Sold to box with the name from the customer bar');
   const info = cells('.r-info td'), now = new Date(), p2 = n => (n < 10 ? '0' : '') + n;
-  ok(cells('.r-info th').join('|') === 'Date|Time|Total' && info[0] === p2(now.getDate()) + '/' + p2(now.getMonth() + 1) + '/' + now.getFullYear() && /\d:\d\d/.test(info[1]) && info[2] === 'CAD 155.22',
+  ok(cells('.r-info th').join('|') === 'Date|Time|Total' && info[0] === p2(now.getDate()) + '/' + p2(now.getMonth() + 1) + '/' + now.getFullYear() && /\d:\d\d/.test(info[1]) && info[2] === 'CAD 64.49',
     'v49: date (dd/mm/yyyy like the invoice), time, total: ' + info.join(' / '));
   ok(!rc.querySelector('.r-info').classList.contains('r-gap'), 'v49: no extra gap under a Sold to box');
   ok(cells('.r-items th').join('|') === 'Description|Tax|Qty|Rate|Amount' && rc.querySelectorAll('.r-items tbody tr').length === 5, 'v49: one row per line under the invoice headings');
   const rows = Array.from(rc.querySelectorAll('.r-items tbody tr')).map(tr => Array.from(tr.children).map(td => td.textContent).join('|'));
-  ok(rows[0] === 'B&W 8.5x11, 1-sided|H|10|1.20|12.00' && rows[1] === 'B&W 8.5x11, 2-sided|H|60|1.80|108.00' && rows[3] === 'Photo print 5x7|H|3|3.87|11.61', 'v49: rows = description, H, qty, rate, amount: ' + rows.slice(0, 2).join(' / '));
+  ok(rows[0] === 'B&W 8.5x11, 1-sided|H|10|0.35|3.50' && rows[1] === 'B&W 8.5x11, 2-sided|H|60|0.70|42.00' && rows[3] === 'Photo print 5x7|H|3|1.94|5.82', 'v49: rows = description, H, qty, rate, amount: ' + rows.slice(0, 2).join(' / '));
   ok(/Laminate <b>menu<\/b>/.test(rc.textContent) && !rc.querySelector('td b'), 'typed text printed as text, never as markup');
   const sums = Array.from(rc.querySelectorAll('.r-sums tr')).map(tr => tr.textContent);
-  ok(sums.join('|') === 'Subtotal137.36|HST (ON) @ 13%17.86|TotalCAD 155.22' && rc.querySelector('.r-sums .r-big').textContent === 'CAD 155.22', 'v49: receipt totals: ' + sums.join(' / '));
-  ok(rc.querySelector('.r-taxh').textContent === 'Tax summary' && cells('.r-tax td').join('|') === 'HST (ON) @ 13%|17.86|137.36', 'v49: tax summary: ' + cells('.r-tax td').join(' / '));
+  ok(sums.join('|') === 'Subtotal57.07|HST (ON) @ 13%7.42|TotalCAD 64.49' && rc.querySelector('.r-sums .r-big').textContent === 'CAD 64.49', 'v49: receipt totals: ' + sums.join(' / '));
+  ok(rc.querySelector('.r-taxh').textContent === 'Tax summary' && cells('.r-tax td').join('|') === 'HST (ON) @ 13%|7.42|57.07', 'v49: tax summary: ' + cells('.r-tax td').join(' / '));
   ok(/Thank you!/.test(rc.querySelector('.r-thanks').textContent), 'still says thank you');
   ok(A.w.wNum(1234.5) === '1,234.50' && A.w.wNum(0) === '0.00' && A.w.wNum(1234567.891) === '1,234,567.89' && A.w.wNum(999.999) === '1,000.00', 'v49: amounts written 1,234.50');
   ok(/print-color-adjust:exact/.test(HTML.match(/#w-receipt \{[^}]*\}/)[0]), 'v49: the green headers print even with background graphics off');
@@ -192,7 +194,7 @@ const typeQty = (X, id, q) => { X.set(id + '-q', q); X.w.wQty(id); };
   let copied = null;
   Object.defineProperty(A.w.navigator, 'clipboard', { configurable: true, value: { writeText: t => { copied = t; return Promise.resolve(); } } });
   A.w.wCopy(); await sleep(20);
-  ok(copied && /^Coba Studios/.test(copied) && /HST # 123456789 RT0001/.test(copied) && /Total +\$155\.22/.test(copied) && /60 x \$1\.80 +\$108\.00/.test(copied), 'Copy receipt puts a plain-text receipt on the clipboard');
+  ok(copied && /^Coba Studios/.test(copied) && /HST # 123456789 RT0001/.test(copied) && /Total +\$64\.49/.test(copied) && /60 x \$0\.70 +\$42\.00/.test(copied), 'Copy receipt puts a plain-text receipt on the clipboard');
   ok(/[^\x00-\x7F]/.test(copied) === false, 'copied receipt is plain ASCII');
   Object.defineProperty(A.w.navigator, 'clipboard', { configurable: true, value: undefined });
   let execd = false; A.w.document.execCommand = cmd => { execd = cmd === 'copy'; return true; };
@@ -215,7 +217,7 @@ const typeQty = (X, id, q) => { X.set(id + '-q', q); X.w.wQty(id); };
   ok(A.w.eval('currentTab') === 'walkin' && L.length === 5 && A.$('w-grand').textContent === quote, 'Load reopens the sale at its prices (' + A.$('w-grand').textContent + ')');
   ok(val(A, L[2], 'p') === '0.55' && val(A, L[2], 'm') === '1' && val(A, L[4], 'd') === 'Laminate <b>menu</b>', 'typed prices and custom text come back');
   typeQty(A, L[2], 300); ok(val(A, L[2], 'p') === '0.55', 'a reopened typed price is still kept');
-  typeQty(A, L[0], 60); ok(val(A, L[0], 'p') === '0.90', 'a reopened menu line still re-prices by quantity');
+  typeQty(A, L[0], 600); ok(val(A, L[0], 'p') === '0.20', 'a reopened menu line still re-prices by quantity');
   A.w.wAdd('ph-5x7'); ok(lines(A).length === 5 && val(A, L[3], 'q') === '4', 'tapping an item already on a reopened sale adds one more');
   ok(A.w.document.querySelectorAll('#w-copy-body .w-pbtn').length === 12, 'menu rebuilt after reopening');
 
