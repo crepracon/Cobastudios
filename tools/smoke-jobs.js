@@ -322,7 +322,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   const start = ['Bob Plumbing', 'Offline Co', 'After sign-out', 'Alpha', 'Bravo', 'Charlie'];
   ok(todo(A).join() === start.join() && todo(B).join() === start.join(), 'v62: start order, oldest on top: ' + todo(B).join(', '));
   const it0 = A.$('rem-list').querySelector('.rem-item');
-  ok(it0 && it0.children[0].className === 'rem-grip' && it0.children[1].className === 'rem-text' && it0.children[2].className === 'rem-date' && it0.children[3].className === 'rem-acts' && it0.children[3].children[0].className === 'rem-hold-btn' && it0.children[3].children[1].className === 'rem-mv' && it0.children[4].className === 'rem-del',
+  ok(it0 && it0.children[0].className === 'rem-grip' && it0.children[1].className === 'rem-text rem-open' && it0.children[2].className === 'rem-date' && it0.children[3].className === 'rem-acts' && it0.children[3].children[0].className === 'rem-hold-btn' && it0.children[3].children[1].className === 'rem-mv' && it0.children[4].className === 'rem-del',
     'v48: each name = grip, text, date on the right, (v63: put on hold), (v50: move to To-Invoice), delete');
   ok(it0.getAttribute('data-id') === rid(A, 'Bob Plumbing') && it0.querySelector('.rem-grip').getAttribute('onpointerdown').indexOf(rid(A, 'Bob Plumbing')) > 0, 'v48: grip wired to its name');
   let w0 = server.writes;
@@ -498,7 +498,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   ok(zd.list === 'invoice' && zd.pt === z0.t && zd.po === z0.o && !('o' in zd) && zd.t > z0.t, 'v59: the move to To-Invoice remembers its To-Do date and place');
   B.w.remShow('invoice');
   const zRow = rowOf(B, zId);
-  ok(kids(zRow) === 'rem-grip,rem-text,rem-date,rem-back,rem-del', 'v59: a To-Invoice name = grip, text, date, back to To-Do, x: ' + kids(zRow));
+  ok(kids(zRow) === 'rem-grip,rem-text rem-open,rem-date,rem-back,rem-del', 'v59: a To-Invoice name = grip, text, date, back to To-Do, x: ' + kids(zRow));
   ok(zRow.querySelector('.rem-back').title === 'Back to To-Do' && zRow.querySelector('.rem-del').title === 'Done - file it in Archived', 'v59: the buttons say what they do');
   zRow.querySelector('.rem-back').click(); await sleep(60);
   zd = doc59(zId);
@@ -541,7 +541,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
     'v59: tapping Archived opens it, remembered on this device');
   ok(archShown(B).join('|') === 'Second <i>Inv</i>|Zed Graphics' && !B.$('rem-arch-list').querySelector('.rem-text i'), 'v59: newest archived first, names shown as typed: ' + archShown(B).join(', '));
   const zArch = archRow(B, zId);
-  ok(kids(zArch) === 'rem-text,rem-date rem-arch-date,rem-back,rem-del' &&zArch.querySelector('.rem-back').title === 'Back to To-Invoice' && zArch.querySelector('.rem-del').title === 'Delete for good',
+  ok(kids(zArch) === 'rem-text rem-open,rem-date rem-arch-date,rem-back,rem-del' &&zArch.querySelector('.rem-back').title === 'Back to To-Invoice' && zArch.querySelector('.rem-del').title === 'Delete for good',
     'v59: an archived name = text, date archived, back to To-Invoice, delete for good: ' + kids(zArch));
   ok(/^[A-Z][a-z]{2} \d{1,2}$/.test(zArch.querySelector('.rem-date').textContent) && /^Archived .+ \(on To-Invoice since [A-Z][a-z]{2} \d{1,2}\)$/.test(zArch.querySelector('.rem-date').title), 'v59: date archived shown, hover tells when: ' + zArch.querySelector('.rem-date').title);
   ok(!A.$('rem-arch').classList.contains('open') && A.$('rem-arch-list').innerHTML === '' && A.$('rem-n-arch').textContent === '2', 'v59: A keeps its folder closed (count 2)');
@@ -625,7 +625,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   const h0 = Object.assign({}, rem(A).find(x => x.id === hId)), todoBefore63 = todo(A).join('|');
   ok(typeof h0.o === 'number' && h0.job && h0.cid, 'v63: a To-Do name with a place of its own and its job ids');
   const hRow = rowOf(A, hId);
-  ok(kids(hRow) === 'rem-grip,rem-text,rem-date,rem-acts,rem-del' && hRow.querySelector('.rem-hold-btn').title === 'Put On Hold', 'v63: every To-Do name has a pause button (Put On Hold): ' + kids(hRow));
+  ok(kids(hRow) === 'rem-grip,rem-text rem-open,rem-date,rem-acts,rem-del' && hRow.querySelector('.rem-hold-btn').title === 'Put On Hold', 'v63: every To-Do name has a pause button (Put On Hold): ' + kids(hRow));
   ok(A.$('rem-hold') && A.$('rem-hold').closest('#rem-box') === A.$('rem-box') && !A.$('rem-hold').closest('#rem-list') && A.$('rem-n-hold').textContent === '0' && !A.$('rem-hold').classList.contains('open')
     && A.$('rem-hold-list').innerHTML === '' && A.$('rem-hold-hint').textContent === 'tap to show' && A.$('rem-hold-head').getAttribute('aria-expanded') === 'false', 'v63: On Hold section in the box under the list: empty and closed');
   ok(A.$('rem-hold').compareDocumentPosition(A.$('rem-arch')) & 4, 'v63: On Hold sits above Archived');
@@ -645,7 +645,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   B.w.remHoldToggle();
   ok(B.$('rem-hold').classList.contains('open') && B.$('rem-box').classList.contains('hold-open') && B.w.localStorage.getItem('coba-reminders-hold-open-v1') === '1' && B.$('rem-hold-hint').textContent === 'tap to hide' && B.$('rem-hold-head').getAttribute('aria-expanded') === 'true' && !A.$('rem-hold').classList.contains('open'), 'v63: opens per device (A stays closed)');
   const hHeld = B.$('rem-hold-list').querySelector('.rem-hold-item[data-id="' + hId + '"]');
-  ok(hHeld && kids(hHeld) === 'rem-text,rem-date rem-arch-date,rem-back' && hHeld.querySelector('.rem-back').title === 'Back to To-Do' && hHeld.querySelector('.rem-text').textContent === 'Hold Test Co - banner', 'v63: a held name = text, date, back to To-Do: ' + kids(hHeld));
+  ok(hHeld && kids(hHeld) === 'rem-text rem-open,rem-date rem-arch-date,rem-back' && hHeld.querySelector('.rem-back').title === 'Back to To-Do' && hHeld.querySelector('.rem-text').textContent === 'Hold Test Co - banner', 'v63: a held name = text, date, back to To-Do: ' + kids(hHeld));
   // back to To-Do: exactly where it was
   hHeld.querySelector('.rem-back').click(); await sleep(60);
   hd = doc59(hId);
@@ -1297,6 +1297,129 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   W1.$('notes-text').value = '<b>bold?</b> & more'; W1.w.notesInput(); W1.w.notesSaveNote(); await sleep(60);
   ok(!W1.$('notes-saved').querySelector('.sn-text b') && /<b>bold\?<\/b> & more/.test(W1.$('notes-saved').textContent), 'v62: saved notes are shown as typed, never as markup');
   [W1, W2, W3].forEach((x, i) => ok(x.errs.length === 0, 'v62 window W' + (i + 1) + ' page errors: ' + x.errs.slice(0, 3).join(' | ')));
+
+  // ----- v64: search the To-Do box, and open a name to edit it
+  {
+    const s64 = makeServer();
+    const X = openWin({ joined: true }), Y = openWin({ joined: true });
+    await connect(X, s64); await connect(Y, s64);
+    X.w.eval("switchTabByName('jobs')"); Y.w.eval("switchTabByName('jobs')");
+    const item = (w, t) => w.w.eval('remItems').find(x => x.text === t);
+    const cust = (w, n) => jd(w).customers.find(c => c.name === n);
+    const add = async (w, list, t) => { w.w.remShow(list); w.set('rem-input', t); w.w.remAdd(); await sleep(15); };
+    const names = w => Array.from(w.$('rem-list').querySelectorAll('.rem-open')).map(b => b.textContent);
+    const search = (w, q) => { w.set('rem-search', q); w.w.remSearch(q); };
+    const open = (w, t) => w.w.remEditOpen(item(w, t).id);
+    const dlg = w => w.$('rem-edit-wrap').style.display === 'flex';
+    const asking = w => w.$('coba-confirm-wrap').style.display === 'flex';
+    await add(X, 'todo', 'Acme - 500 flyers');
+    await add(X, 'todo', 'Bbo - lawn sign');
+    await add(X, 'todo', 'Cedar Cafe');
+    await add(X, 'todo', 'Bob - cards');
+    await add(X, 'invoice', 'Dune Co - posters');
+    await add(X, 'todo', 'Echo - held thing');
+    X.w.remToHold(item(X, 'Echo - held thing').id); X.w.remShow('todo'); await sleep(60);
+
+    // search
+    const before = JSON.stringify(X.w.eval('remItems'));
+    search(X, 'FLY');
+    ok(names(X).join('|') === 'Acme - 500 flyers' && X.$('rem-n-todo').textContent === '1' && X.$('rem-n-invoice').textContent === '0', 'v64: search filters the list and counts the matches: ' + names(X));
+    ok(X.$('rem-box').classList.contains('searching'), 'v64: the box is marked as searching (grips hidden)');
+    search(X, 'dune');
+    ok(names(X).length === 0 && /No matches on To-Do/.test(X.$('rem-list').textContent) && /See 1 on To-Invoice/.test(X.$('rem-list').textContent), 'v64: points to a match on the other list');
+    search(X, 'echo');
+    ok(X.$('rem-hold').classList.contains('open') && /Echo - held thing/.test(X.$('rem-hold-list').textContent) && X.w.localStorage.getItem('coba-reminders-hold-open-v1') !== '1', 'v64: a search opens On Hold without saving it as open');
+    search(X, '');
+    ok(!X.$('rem-hold').classList.contains('open') && names(X).length === 4 && JSON.stringify(X.w.eval('remItems')) === before, 'v64: clearing the search puts everything back, nothing changed');
+    search(X, 'zzz'); await add(X, 'todo', 'Fig - new one');
+    ok(X.$('rem-search').value === '' && names(X).indexOf('Fig - new one') >= 0, 'v64: adding a name clears the search so it shows');
+
+    // open: fields, nothing written when nothing changed
+    const writes = s64.writes;
+    open(X, 'Acme - 500 flyers');
+    ok(dlg(X) && X.$('re-cust').value === 'Acme' && X.$('re-title').value === '500 flyers' && X.$('re-job').style.display === 'block' && X.$('re-load').style.display === 'none', 'v64: opening a name shows its job');
+    X.w.remEditSave(); await sleep(40);
+    ok(!dlg(X) && s64.writes === writes, 'v64: Save with nothing changed writes nothing');
+
+    // edit details, synced; search finds them
+    open(X, 'Acme - 500 flyers');
+    X.set('re-title', '1000 flyers'); X.set('re-phone', '613-555-0100'); X.set('re-notes', 'glossy, due Friday'); X.set('re-amount', '$1,120.5'); X.set('re-status', 'In Production');
+    X.w.remEditSave(); await sleep(80);
+    const ay = cust(Y, 'Acme').estimates[0];
+    ok(ay.title === '1000 flyers' && ay.noteText === 'glossy, due Friday' && ay.totals.grand === '$1120.50' && ay.status === 'In Production' && cust(Y, 'Acme').phone === '613-555-0100', 'v64: the edits reach the other device');
+    ok(item(Y, 'Acme - 1000 flyers') && !item(Y, 'Acme - 500 flyers') && item(Y, 'Acme - 1000 flyers').job === ay.id, 'v64: the name on the list follows the job title');
+    search(Y, 'friday'); ok(names(Y).join('|') === 'Acme - 1000 flyers', 'v64: search looks inside the job notes');
+    search(Y, '555-0100 glossy'); ok(names(Y).length === 1, 'v64: every word has to match, anywhere on the job'); search(Y, '');
+    open(X, 'Acme - 1000 flyers'); X.set('re-amount', 'abc'); X.w.remEditSave();
+    ok(dlg(X) && cust(X, 'Acme').estimates[0].totals.grand === '$1120.50', 'v64: a bad amount is refused and the window stays open');
+    X.w.remEditCancel(); ok(asking(X), 'v64: Cancel with changes asks first'); X.w.cobaConfirmAnswer(true); ok(!dlg(X), 'v64: and then closes');
+
+    // only changed boxes are written
+    open(X, 'Acme - 1000 flyers');
+    cust(Y, 'Acme').estimates[0].status = 'Done'; Y.w.jobsSave(); await sleep(70);
+    X.set('re-notes', 'matte instead'); X.w.remEditSave(); await sleep(80);
+    ok(cust(Y, 'Acme').estimates[0].status === 'Done' && cust(Y, 'Acme').estimates[0].noteText === 'matte instead', 'v64: a change made on another device meanwhile is kept');
+
+    // an edited job is no longer "empty": deleting its name asks first
+    open(X, 'Cedar Cafe'); X.set('re-title', 'menus'); X.w.remEditSave(); await sleep(60);
+    X.w.remDelete(item(X, 'Cedar Cafe - menus').id);
+    ok(asking(X), 'v64: deleting the name of an edited job asks first'); X.w.cobaConfirmAnswer(false);
+    ok(!!item(X, 'Cedar Cafe - menus') && !!cust(X, 'Cedar Cafe'), 'v64: No keeps both');
+
+    // fixing a typo onto an existing customer moves the job, deletes nothing
+    const moved = cust(X, 'Bbo').estimates[0].id, nCust = jd(X).customers.length;
+    open(X, 'Bbo - lawn sign'); X.set('re-cust', 'bob'); X.w.remEditSave();
+    ok(asking(X) && cust(X, 'Bbo').estimates.length === 1, 'v64: moving a job to an existing customer asks first');
+    X.w.cobaConfirmAnswer(true); await sleep(90);
+    ok(!dlg(X) && cust(Y, 'Bob').estimates.length === 2 && cust(Y, 'Bob').estimates.some(e => e.id === moved) && cust(Y, 'Bbo').estimates.length === 0 && jd(X).customers.length === nCust, 'v64: the job moved, both customers still there');
+    ok(item(Y, 'Bob - lawn sign') && item(Y, 'Bob - lawn sign').cid === cust(Y, 'Bob').id && s64.cols.estimates.get(moved).cid === cust(Y, 'Bob').id, 'v64: its name and cloud doc point at the new customer');
+
+    // renaming a customer carries their other names
+    open(X, 'Bob - cards'); ok(/2 jobs/.test(X.$('re-many').textContent), 'v64: says when a customer has other jobs');
+    X.set('re-cust', 'Bob Plumbing'); X.w.remEditSave(); await sleep(90);
+    ok(item(Y, 'Bob Plumbing - cards') && item(Y, 'Bob Plumbing - lawn sign') && cust(Y, 'Bob Plumbing').estimates.length === 2, 'v64: a renamed customer renames all their names');
+
+    // a To-Invoice name with no job: edit it, then add a job to it
+    const bare = item(X, 'Dune Co - posters'); ok(!bare.job, 'v64: a To-Invoice name has no job');
+    X.w.remShow('invoice'); open(X, 'Dune Co - posters');
+    ok(X.$('re-plain').style.display === 'block' && X.$('re-job').style.display === 'none', 'v64: shows just the name');
+    X.set('re-name', 'Dune Co - 20 posters'); X.w.remEditSave(); await sleep(60);
+    ok(item(Y, 'Dune Co - 20 posters') && item(Y, 'Dune Co - 20 posters').list === 'invoice' && !cust(Y, 'Dune Co'), 'v64: renaming it makes no job');
+    const t0 = Date.now();
+    open(X, 'Dune Co - 20 posters'); X.w.remEditAddJob(); await sleep(80);
+    const dj = cust(Y, 'Dune Co').estimates[0];
+    ok(dj.archived && item(Y, 'Dune Co - 20 posters').job === dj.id && item(Y, 'Dune Co - 20 posters').list === 'invoice' && +dj.id.slice(1) >= t0, 'v64: Add to Jobs: new ids, archived like any To-Invoice job');
+    ok(dlg(X) && X.$('re-job').style.display === 'block', 'v64: and its details open'); X.w.remEditClose();
+
+    // held and archived names open too, and stay where they are
+    open(X, 'Echo - held thing'); X.set('re-notes', 'waiting on proof'); X.w.remEditSave(); await sleep(60);
+    ok(item(Y, 'Echo - held thing').list === 'hold' && !cust(Y, 'Echo').estimates[0].archived, 'v64: editing a held name leaves it on hold');
+
+    // an estimate job: notes survive Save estimate
+    X.w.eval("switchTabByName('uv')"); X.set('cb-name', 'Gale'); X.set('cb-title', 'tags'); X.w.saveEstimate(); await sleep(60);
+    X.w.eval("switchTabByName('jobs')"); X.w.remShow('todo'); open(X, 'Gale - tags');
+    const quote = cust(X, 'Gale').estimates[0].totals.grand;
+    ok(X.$('re-load').style.display === '' && X.$('re-amount').readOnly, 'v64: an estimate job offers Open estimate; its amount is read only');
+    X.set('re-notes', 'pickup Tuesday'); X.w.remEditLoad(); await sleep(30);
+    ok(asking(X), 'v64: Open estimate saves, then asks like Load'); X.w.cobaConfirmAnswer(true); await sleep(40);
+    ok(X.w.eval('currentTab') === 'uv', 'v64: and opens the tab');
+    X.w.saveEstimate(); await sleep(70);
+    const g = cust(Y, 'Gale').estimates[0];
+    ok(cust(Y, 'Gale').estimates.length === 1 && g.memo === 'pickup Tuesday' && g.totals.grand === quote && !!g.snap, 'v64: job notes survive Save estimate');
+    Y.w.eval('renderJobs()'); ok(/pickup Tuesday/.test(Y.$('jobs-list').textContent), 'v64: and show in the jobs list');
+
+    // a job deleted elsewhere while open is not brought back
+    X.w.eval("switchTabByName('jobs')"); open(X, 'Fig - new one');
+    const figId = cust(Y, 'Fig').estimates[0].id;
+    Y.w.deleteEstimate(cust(Y, 'Fig').id, figId); Y.w.cobaConfirmAnswer(true); await sleep(80);
+    X.set('re-notes', 'x'); X.w.remEditSave(); await sleep(40);
+    ok(!s64.cols.estimates.has(figId) && dlg(X), 'v64: a job deleted meanwhile stays deleted; the typing is kept on screen'); X.w.remEditClose();
+
+    // names are shown as typed
+    await add(X, 'todo', '<b>tag</b> & co');
+    ok(!X.$('rem-list').querySelector('b') && names(X).indexOf('<b>tag</b> & co') >= 0, 'v64: names are shown as typed, never as markup');
+    [X, Y].forEach((w, i) => ok(w.errs.length === 0, 'v64 window ' + i + ' page errors: ' + w.errs.slice(0, 3).join(' | ')));
+  }
 
   // ---------- no page errors anywhere ----------
   [A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, Q, R, S, P, P2, V, V2, U5, U6, H1, H2].forEach((x, i) => ok(x.errs.length === 0, 'window ' + ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','Q','R','S','P','P2','V','V2','U5','U6','H1','H2'][i] + ' page errors: ' + x.errs.slice(0, 3).join(' | ')));

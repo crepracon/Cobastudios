@@ -323,6 +323,30 @@
     .rem-undo { display:none; align-items:center; gap:8px; font-size:12px; color:#555; background:#fff8e6; border-top:1px solid #e6d9a8; padding:7px 10px; }
     .rem-undo span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .rem-undo button { flex:none; padding:4px 10px; font-size:12px; font-weight:600; font-family:inherit; border:1px solid #e6d9a8; border-radius:5px; background:#fff; cursor:pointer; }
+    /* v64: search over every list in the box; tap a name to open and edit it */
+    .rem-search { padding:0 10px 10px; }
+    .rem-search input { width:100%; box-sizing:border-box; padding:7px 9px; border:1px solid #ddd; border-radius:6px; font-size:13px; font-family:inherit; color:#1a1a1a; background:#fff; }
+    .rem-open { display:block; text-align:left; padding:3px 0; border:none; background:transparent; font-family:inherit; color:inherit; cursor:pointer; }
+    .rem-open:hover, .rem-open:focus-visible { color:#1e40af; text-decoration:underline; }
+    .rem-box.searching .rem-grip { visibility:hidden; }
+    .rem-more { display:block; margin:8px auto 0; padding:4px 10px; font-size:12px; font-family:inherit; border:1px solid #ddd; border-radius:6px; background:#fff; color:#1e40af; cursor:pointer; }
+    #rem-edit-wrap { display:none; position:fixed; inset:0; z-index:990; background:rgba(0,0,0,.45); align-items:flex-start; justify-content:center; overflow-y:auto; padding:5vh 12px; }
+    #rem-edit { width:100%; max-width:520px; margin:auto; box-sizing:border-box; background:#fff; border-radius:10px; padding:18px 20px; box-shadow:0 8px 30px rgba(0,0,0,.25); outline:none; }
+    #rem-edit-head { font-size:16px; font-weight:600; overflow-wrap:anywhere; }
+    #rem-edit-where { font-size:12px; color:#888; margin:2px 0 14px; }
+    .re-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    #rem-edit label { display:block; font-size:12px; font-weight:600; color:#555; margin-bottom:10px; }
+    .re-grid label { margin-bottom:0 !important; }
+    #rem-edit label input, #rem-edit label select, #rem-edit label textarea { display:block; width:100%; box-sizing:border-box; margin-top:3px; font-weight:400; }
+    #rem-edit textarea { resize:vertical; }
+    .re-gap { margin-top:10px; }
+    .re-hint { font-size:12px; color:#888; margin:0 0 10px; line-height:1.45; }
+    .re-warn { font-size:12px; color:#8a6d00; background:#fff8e6; border:1px solid #e6d9a8; border-radius:6px; padding:7px 10px; margin-bottom:12px; line-height:1.45; }
+    .re-foot { display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; margin-top:6px; }
+    #re-load { margin-right:auto; }
+    @media (max-width:520px){ .re-grid { grid-template-columns:minmax(0,1fr); } }
+    @media (max-width:760px){ .rem-search input, #rem-edit input, #rem-edit select, #rem-edit textarea { font-size:16px !important; } }
+
     /* ===== NOTES (v60, Jobs tab): a notepad between the jobs list and the To-Do box ===== */
     .notes-box { grid-area:notes; width:300px; position:sticky; top:12px; border:1px solid #e5e5e5; border-top:3px solid #d4a72c; border-radius:8px; background:#fffdf6; overflow:hidden; }
     .notes-box:focus-within { border-color:#e6d9a8; border-top-color:#d4a72c; }
@@ -1993,6 +2017,10 @@
         <input type="text" id="rem-input" maxlength="160" placeholder="Add to To-Do..." autocomplete="off" onkeydown="if(event.key==='Enter')remAdd()">
         <button class="rem-add-btn" onclick="remAdd()" title="Add">+</button>
       </div>
+      <!-- v64: search To-Do, To-Invoice, On Hold and Archived, including what is on each job -->
+      <div class="rem-search">
+        <input type="search" id="rem-search" placeholder="Search these lists..." autocomplete="off" aria-label="Search the To-Do lists" oninput="remSearch(this.value)">
+      </div>
       <div class="rem-list" id="rem-list"></div>
       <div class="rem-undo" id="rem-undo"><span id="rem-undo-msg"></span><button onclick="remUndo()">Undo</button></div>
       <!-- v63: To-Do names put on hold (pause button) wait here; closed until tapped (per device) -->
@@ -2009,6 +2037,37 @@
    </div>
   </div>
   <div id="jobs-toast"></div>
+  <!-- v64: a name from the To-Do box, opened: the name and the job it belongs to -->
+  <div id="rem-edit-wrap" class="no-print" onclick="if(event.target===this && !remEditDirty()) remEditClose()">
+    <div id="rem-edit" role="dialog" aria-modal="true" aria-labelledby="rem-edit-head" tabindex="-1">
+      <div id="rem-edit-head"></div>
+      <div id="rem-edit-where"></div>
+      <div class="re-warn" id="re-offline">Not connected to the cloud. Changes to job details made now may be replaced by the cloud copy when it reconnects.</div>
+      <div id="re-plain">
+        <label>Name on the list<input type="text" id="re-name" maxlength="160" autocomplete="off"></label>
+        <p class="re-hint">This name has no job in Jobs &amp; Customers yet. Add one to keep a price, notes and contact details with it.</p>
+        <p><button type="button" class="jobs-btn" onclick="remEditAddJob()">Add to Jobs &amp; Customers</button></p>
+      </div>
+      <div id="re-job">
+        <div class="re-grid">
+          <label>Customer<input type="text" id="re-cust" maxlength="120" autocomplete="off"></label>
+          <label>Job title<input type="text" id="re-title" maxlength="160" autocomplete="off" placeholder="What is the job?"></label>
+          <label>Phone<input type="tel" id="re-phone" autocomplete="off"></label>
+          <label>Email<input type="email" id="re-email" autocomplete="off"></label>
+          <label>Status<select id="re-status"></select></label>
+          <label>Amount $<input type="text" id="re-amount" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <p class="re-hint re-gap" id="re-many"></p>
+        <label class="re-gap">Job notes<textarea id="re-notes" rows="4" placeholder="Sizes, stock, quantity, due date..."></textarea></label>
+        <label>Customer notes (shared by all their jobs)<textarea id="re-cnotes" rows="2"></textarea></label>
+      </div>
+      <div class="re-foot">
+        <button type="button" class="jobs-btn" id="re-load" onclick="remEditLoad()">Open estimate</button>
+        <button type="button" class="jobs-btn" onclick="remEditCancel()">Cancel</button>
+        <button type="button" class="cb-save-btn" onclick="remEditSave()">Save</button>
+      </div>
+    </div>
+  </div>
   <div id="coba-confirm-wrap" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center">
     <div style="background:#fff;border-radius:10px;padding:20px 22px;max-width:380px;width:88%;box-shadow:0 8px 30px rgba(0,0,0,.25)">
       <div id="coba-confirm-msg" style="font-size:14px;line-height:1.45;margin-bottom:16px"></div>
@@ -2729,7 +2788,8 @@ function jobsEstRow(c, e, mode){   // mode: falsy = open job, true = Paid, 'arch
     ? '<button class="jobs-mini" onclick="loadEstimate(' + ids + ',false)">Load</button>' +
       '<button class="jobs-mini" onclick="loadEstimate(' + ids + ',true)">Duplicate</button>'
     : '';
-  const noteLine = (!e.snap && e.noteText) ? '<div class="jobs-est-meta" style="width:100%">' + jobsEsc(e.noteText) + '</div>' : '';
+  const note = e.snap ? e.memo : e.noteText;   // v64: an estimate job's own notes are in memo (Save estimate rewrites noteText)
+  const noteLine = note ? '<div class="jobs-est-meta" style="width:100%;white-space:pre-wrap">' + jobsEsc(note) + '</div>' : '';
   const paidBtn = '<button class="jobs-mini paid" onclick="setEstPaid(' + ids + ',true)" title="Move to Paid">&#10003; Paid</button>';
   return '<div class="jobs-est' + (inOld ? ' is-paid' : '') + '" data-eid="' + e.id + '">' +
     '<span class="jobs-est-title-wrap"><span class="jobs-dot ' + si.dot + '" title="' + jobsEsc(si.label) + '"></span><span class="jobs-est-title">' + jobsEsc(e.title) + '</span>' + (inOld ? '' : jobsAgeTag(e)) + '</span>' +
@@ -2778,7 +2838,7 @@ function jobsFoldSection(id, title, groups, isOpen, q, toggle, mode){
 function renderJobs(){
   const list = document.getElementById('jobs-list'); if(!list) return;
   const q = (document.getElementById('jobs-search').value || '').toLowerCase().trim();
-  const estMatch = e=> e.title.toLowerCase().includes(q) || (e.noteText||'').toLowerCase().includes(q);
+  const estMatch = e=> e.title.toLowerCase().includes(q) || (e.noteText||'').toLowerCase().includes(q) || (e.memo||'').toLowerCase().includes(q);
   const mainCards = [], paidGroups = [], archGroups = [];
   jobsData.customers.forEach((c, ci)=>{
     const all = c.estimates || [];
@@ -3191,6 +3251,7 @@ function cloudSkipLocal(){
 // Re-render after a sync, but never while someone is typing in a Jobs field
 function jobsRenderSoon(){
   if(currentTab !== 'jobs') return;
+  if(remQuery) remRender();   // v64: the To-Do search also looks inside jobs
   const a = document.activeElement, list = document.getElementById('jobs-list');
   if(a && list && list.contains(a) && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT')){ cloudRenderDeferred = true; return; }
   renderJobs();
@@ -3250,6 +3311,7 @@ let remOut = { add: {}, del: {}, mov: {}, upd: {} };  // made while the cloud wa
 let remView = 'todo';                        // which list the box shows (per device)
 let remCloud = null;                         // Map id -> doc data while the cloud list is live
 let remUndoItem = null;
+let remQuery = '';                           // v64: what is typed in the box's search (not saved)
 let remUndoKind = 'del';                     // v50: what Undo reverses: 'del' (put the name back) or 'move' (back to To-Do)
 let remUndoJob = null;                       // v60: the To-Do job deleted with the name, put back by Undo
 let remDrag = null;                          // v48: the drag in progress (the list is not redrawn under it)
@@ -3317,6 +3379,7 @@ function remAdd(){
   const now = Date.now();
   const item = { id: 'r' + now + '-' + Math.random().toString(36).slice(2, 6), list: remView, text, t: now };
   const job = remView === 'todo' ? remTodoJob(item) : null;   // v60: a name typed into To-Do is also a job in Jobs & Customers
+  if(remQuery){ remQuery = ''; document.getElementById('rem-search').value = ''; }   // v64: so the new name shows
   remPut(item);
   inp.value = ''; inp.focus();
   if(job) jobsToast('Added to To-Do and to Jobs & Customers (' + job.c.name + ')');
@@ -3333,14 +3396,14 @@ function remPut(item){
   remStore(); remRender();
 }
 // v50: a name already in the cloud, changed as a whole (moved to To-Invoice, or that move undone)
-function remReplace(item){
+function remReplace(item, keepJob){   // v64: keepJob = only the name changed; leave its job where it is
   remItems = remItems.filter(x=>x.id !== item.id).concat([item]);
   remSort();
   delete remOut.mov[item.id];
   if(remLive()) remWrite(item, false);
   else if(remOut.add[item.id]) remOut.add[item.id] = item;   // never reached the cloud: add it as it is now
   else remOut.upd[item.id] = item;
-  remSyncJob(item);   // v62: and its job on the left (Archived / back in the list)
+  if(!keepJob) remSyncJob(item);   // v62: and its job on the left (Archived / back in the list)
   remStore(); remRender();
 }
 // v63: a To-Do name on hold (the pause button), and back again; only the list changes, so it returns to its place
@@ -3357,6 +3420,7 @@ function remFromHold(id){
   remUndoShow(before, 'move', 'Moved ' + x.text + ' back to To-Do');
 }
 function remHoldToggle(){
+  if(remQuery) return;
   remHoldOpen = !remHoldOpen;
   try{ localStorage.setItem(REM_HOLD_KEY, remHoldOpen ? '1' : '0'); }catch(e){}
   remRender();
@@ -3396,6 +3460,7 @@ function remUnarchive(id){
   remUndoShow(before, 'move', 'Moved ' + x.text + ' back to To-Invoice');
 }
 function remArchToggle(){
+  if(remQuery) return;
   remArchOpen = !remArchOpen;
   try{ localStorage.setItem(REM_ARCH_KEY, remArchOpen ? '1' : '0'); }catch(e){}
   remRender();
@@ -3437,17 +3502,17 @@ function jobsNewId(prefix, t){   // 'c' / 'e' + ms, one up while that id is take
   while(used.has(prefix + t)) t++;
   return prefix + t;
 }
-function remTodoJob(item){
+function remTodoJob(item, idAt){
   const sp = remSplitJob(item.text), key = remNameKey(sp.name);
   if(!key) return null;
   const now = +item.t || Date.now(), d = new Date(now);
   let c = jobsData.customers.find(x=>remNameKey(x.name) === key);
   if(!c){
-    c = { id: jobsNewId('c', now), name: sp.name, phone: '', email: '', notes: '', estimates: [], todo: item.id };
+    c = { id: jobsNewId('c', idAt || now), name: sp.name, phone: '', email: '', notes: '', estimates: [], todo: item.id };
     jobsData.customers.unshift(c);
   }
   if(!Array.isArray(c.estimates)) c.estimates = [];
-  const e = { id: jobsNewId('e', now), title: sp.title || REM_TODO_TITLE, tab: 'log', date: jobsLocalDate(d), taken: d.toISOString(),
+  const e = { id: jobsNewId('e', idAt || now), title: sp.title || REM_TODO_TITLE, tab: 'log', date: jobsLocalDate(d), taken: d.toISOString(),
               status: 'Waiting', totals: { grand: '' }, noteText: '', snap: null, todo: item.id };
   c.estimates.unshift(e);
   jobsSave();
@@ -3459,7 +3524,7 @@ function remTodoJob(item){
 // paid, no estimate, amount or notes), and the customer it made if that is left empty too, so a typo leaves
 // nothing behind in Jobs. Undo puts them back. A job someone has touched always stays.
 function remTodoJobEmpty(e, rid){
-  return !!e && e.todo === rid && !e.snap && !e.paid && jobsStatusNorm(e.status) === 'Waiting' &&
+  return !!e && e.todo === rid && !e.snap && !e.paid && !e.edited && jobsStatusNorm(e.status) === 'Waiting' &&   // v64: edited
     !String(e.noteText || '').trim() && !(e.totals && String(e.totals.grand || '').trim());
 }
 // v62: sure = true drops the job even when it holds details (an estimate, an amount, notes): remDelete asks
@@ -3512,7 +3577,7 @@ function remJobHas(e){
   const h = [];
   if(e.snap) h.push('a saved estimate');
   if(e.totals && String(e.totals.grand || '').trim()) h.push('an amount');
-  if(String(e.noteText || '').trim()) h.push('notes');
+  if(String(e.noteText || '').trim() || String(e.memo || '').trim()) h.push('notes');
   if(e.paid) h.push('a Paid mark');
   if(jobsStatusNorm(e.status) !== 'Waiting') h.push('a status');
   return h.length ? h.join(', ') : 'details';
@@ -3638,7 +3703,7 @@ function remGripKey(e, id){
 // pointer drag on the grip (mouse, touch and pen): the name follows the pointer and the others
 // make room as it passes their middle; the list scrolls when the pointer is near its top or bottom
 function remDragStart(e, id){
-  if(remDrag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  if(remDrag || remQuery || (e.pointerType === 'mouse' && e.button !== 0)) return;
   const grip = e.currentTarget, item = grip && grip.closest('.rem-item'), list = document.getElementById('rem-list');
   if(!item || !list) return;
   e.preventDefault();
@@ -3748,21 +3813,23 @@ function remRender(){
   const box = document.getElementById('rem-box'); if(!box) return;
   if(remDrag) return;   // redrawn when the drag ends
   const n = { todo: 0, invoice: 0 };
-  remItems.forEach(x=>{ if(x.list in n) n[x.list]++; });
+  const found = remQuery ? remItems.filter(remMatches) : remItems;   // v64: counts show the matches while searching
+  found.forEach(x=>{ if(x.list in n) n[x.list]++; });
+  box.classList.toggle('searching', !!remQuery);
   Object.keys(REM_LISTS).forEach(k=>{
     document.getElementById('rem-n-' + k).textContent = n[k];
     document.getElementById('rem-tab-' + k).classList.toggle('on', k === remView);
   });
   box.setAttribute('data-view', remView);
   document.getElementById('rem-input').placeholder = REM_LISTS[remView].ph;
-  const items = remItems.filter(x=>x.list === remView), now = Date.now();
+  const items = found.filter(x=>x.list === remView), now = Date.now();
   // a grip that has keyboard focus keeps it through the redraw (arrow-key moves, cloud updates)
   const ae = document.activeElement, keep = ae && ae.classList && ae.classList.contains('rem-grip') && ae.parentNode ? ae.parentNode.getAttribute('data-id') : null;
   document.getElementById('rem-list').innerHTML = items.length
     ? items.map(x=>'<div class="rem-item" data-id="' + x.id + '">' +
         '<button type="button" class="rem-grip" title="Drag to move (or use the up / down arrow keys)" aria-label="Move ' + jobsEsc(x.text) + '"' +
           ' onpointerdown="remDragStart(event, \'' + x.id + '\')" onkeydown="remGripKey(event, \'' + x.id + '\')"></button>' +
-        '<div class="rem-text">' + jobsEsc(x.text) + '</div>' +
+        remNameBtn(x) +
         (x.t ? '<span class="rem-date" data-t="' + (+x.t) + '" style="' + remAgeStyle(x.t, now) + '" title="' + jobsEsc(remAgeTitle(x.t, now)) + '">' + jobsEsc(remDate(x.t)) + '</span>' : '') +
         (x.list === 'todo'
           ? '<span class="rem-acts"><button type="button" class="rem-hold-btn" title="Put On Hold" aria-label="Put ' + jobsEsc(x.text) + ' On Hold" onclick="remToHold(\'' + x.id + '\')">&#9208;&#65039;</button>' +
@@ -3771,7 +3838,7 @@ function remRender(){
           // v59: back to To-Do; the x = done, filed in Archived
           : '<button type="button" class="rem-back" title="Back to To-Do" aria-label="Move ' + jobsEsc(x.text) + ' back to To-Do" onclick="remToTodo(\'' + x.id + '\')">&#8617;</button>' +
             '<button class="rem-del" title="Done - file it in Archived" aria-label="Done: archive ' + jobsEsc(x.text) + '" onclick="remArchive(\'' + x.id + '\')">&times;</button></div>')).join('')
-    : '<div class="rem-empty">' + REM_LISTS[remView].empty + '</div>';
+    : '<div class="rem-empty">' + (remQuery ? remNoMatch(n) : REM_LISTS[remView].empty) + '</div>';
   if(keep) remFocusGrip(keep);
   remHoldRender();
   remArchRender();
@@ -3779,16 +3846,17 @@ function remRender(){
 // v63: the On Hold section under the list: oldest first like To-Do; rows drawn only while it is open
 function remHoldRender(){
   const wrap = document.getElementById('rem-hold'); if(!wrap) return;
-  const held = remItems.filter(x=>x.list === REM_HOLD);
+  const held = remItems.filter(x=>x.list === REM_HOLD && remMatches(x));
+  const open = remQuery ? held.length > 0 : remHoldOpen;   // v64: a search opens the section when it has matches
   document.getElementById('rem-n-hold').textContent = held.length;
-  wrap.classList.toggle('open', remHoldOpen);
-  document.getElementById('rem-box').classList.toggle('hold-open', remHoldOpen);
-  document.getElementById('rem-hold-head').setAttribute('aria-expanded', remHoldOpen ? 'true' : 'false');
-  document.getElementById('rem-hold-hint').textContent = remHoldOpen ? 'tap to hide' : 'tap to show';
-  document.getElementById('rem-hold-list').innerHTML = !remHoldOpen ? ''
+  wrap.classList.toggle('open', open);
+  document.getElementById('rem-box').classList.toggle('hold-open', open);
+  document.getElementById('rem-hold-head').setAttribute('aria-expanded', open ? 'true' : 'false');
+  document.getElementById('rem-hold-hint').textContent = remQuery ? (held.length ? 'matches' : 'no matches') : open ? 'tap to hide' : 'tap to show';
+  document.getElementById('rem-hold-list').innerHTML = !open ? ''
     : held.length ? held.map(x=>
         '<div class="rem-item rem-hold-item" data-id="' + x.id + '">' +
-          '<div class="rem-text">' + jobsEsc(x.text) + '</div>' +
+          remNameBtn(x) +
           (x.t ? '<span class="rem-date rem-arch-date" title="' + jobsEsc(remAgeTitle(x.t, Date.now())) + '">' + jobsEsc(remDate(x.t)) + '</span>' : '') +
           '<button type="button" class="rem-back" title="Back to To-Do" aria-label="Move ' + jobsEsc(x.text) + ' back to To-Do" onclick="remFromHold(\'' + x.id + '\')">&#8617;</button></div>'
       ).join('')
@@ -3797,18 +3865,19 @@ function remHoldRender(){
 // v59: the Archived folder at the bottom of the box: newest archived first; rows drawn only while it is open
 function remArchRender(){
   const wrap = document.getElementById('rem-arch'); if(!wrap) return;
-  const arch = remItems.filter(x=>x.list === REM_ARCH).sort((a, b)=> ((+b.a || +b.t || 0) - (+a.a || +a.t || 0)) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  const arch = remItems.filter(x=>x.list === REM_ARCH && remMatches(x)).sort((a, b)=> ((+b.a || +b.t || 0) - (+a.a || +a.t || 0)) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
   document.getElementById('rem-n-arch').textContent = arch.length;
-  wrap.classList.toggle('open', remArchOpen);
-  document.getElementById('rem-box').classList.toggle('arch-open', remArchOpen);
-  document.getElementById('rem-arch-head').setAttribute('aria-expanded', remArchOpen ? 'true' : 'false');
-  document.getElementById('rem-arch-hint').textContent = remArchOpen ? 'tap to hide' : 'tap to show';
-  document.getElementById('rem-arch-list').innerHTML = !remArchOpen ? ''
+  const open = remQuery ? arch.length > 0 : remArchOpen;
+  wrap.classList.toggle('open', open);
+  document.getElementById('rem-box').classList.toggle('arch-open', open);
+  document.getElementById('rem-arch-head').setAttribute('aria-expanded', open ? 'true' : 'false');
+  document.getElementById('rem-arch-hint').textContent = remQuery ? (arch.length ? 'matches' : 'no matches') : open ? 'tap to hide' : 'tap to show';
+  document.getElementById('rem-arch-list').innerHTML = !open ? ''
     : arch.length ? arch.map(x=>{
         const at = +x.a || +x.t || 0;
         const tip = 'Archived ' + remWhen(at) + (x.t && x.a ? ' (on To-Invoice since ' + remDate(x.t) + ')' : '');
         return '<div class="rem-item rem-arch-item" data-id="' + x.id + '">' +
-          '<div class="rem-text">' + jobsEsc(x.text) + '</div>' +
+          remNameBtn(x) +
           (at ? '<span class="rem-date rem-arch-date" title="' + jobsEsc(tip) + '">' + jobsEsc(remDate(at)) + '</span>' : '') +
           '<button type="button" class="rem-back" title="Back to To-Invoice" aria-label="Move ' + jobsEsc(x.text) + ' back to To-Invoice" onclick="remUnarchive(\'' + x.id + '\')">&#8617;</button>' +
           '<button class="rem-del" title="Delete for good" aria-label="Delete ' + jobsEsc(x.text) + ' for good" onclick="remDelete(\'' + x.id + '\')">&times;</button></div>';
@@ -3818,6 +3887,172 @@ function remArchRender(){
 function remWhen(t){
   try{ return new Date(t).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }catch(e){ return remDate(t); }
 }
+// ---- v64: search the box, and open a name to edit it ----
+// the job a name belongs to: by its job id, else the job made from it
+function remJobOf(x){
+  if(x.job) return remFindJob(x.job, x.cid);
+  const c = jobsData.customers.find(y=>(y.estimates || []).some(e=>e.todo === x.id));
+  return { c: c || null, e: c ? c.estimates.find(e=>e.todo === x.id) : null };
+}
+// every word typed has to be somewhere in the name or on its job
+function remMatches(x){
+  if(!remQuery) return true;
+  const f = remJobOf(x), c = f.c, e = f.e;
+  const hay = [x.text].concat(e ? [c.name, c.phone, c.email, c.notes, e.title, e.noteText, e.memo, e.totals && e.totals.grand] : [])
+    .join(' \n ').toLowerCase();
+  return remQuery.split(' ').every(w=>hay.indexOf(w) >= 0);
+}
+function remSearch(v){
+  remQuery = String(v || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  remRender();
+}
+function remNoMatch(n){
+  const other = remView === 'todo' ? 'invoice' : 'todo', name = { todo: 'To-Do', invoice: 'To-Invoice' };
+  return 'No matches on ' + name[remView] + '.' +
+    (n[other] ? '<button type="button" class="rem-more" onclick="remShow(\'' + other + '\')">See ' + n[other] + ' on ' + name[other] + '</button>' : '');
+}
+function remNameBtn(x){
+  return '<button type="button" class="rem-text rem-open" title="Open" onclick="remEditOpen(\'' + x.id + '\')">' + jobsEsc(x.text) + '</button>';
+}
+
+const REM_EDIT_FIELDS = ['name', 'cust', 'title', 'phone', 'email', 'status', 'amount', 'notes', 'cnotes'];
+let remEd = null;   // the open name: { id, eid, cid, start: field values when opened }
+function reEl(k){ return document.getElementById('re-' + k); }
+function remEditDirty(){ return !!remEd && REM_EDIT_FIELDS.some(k=>reEl(k).value !== remEd.start[k]); }
+function remEditOpen(id){
+  const x = remItems.find(y=>y.id === id); if(!x) return;
+  const f = remJobOf(x), c = f.c, e = f.e;
+  const where = { todo: 'To-Do', invoice: 'To-Invoice', hold: 'On Hold', archived: 'Archived' };
+  document.getElementById('rem-edit-head').textContent = x.text;
+  document.getElementById('rem-edit-where').textContent = where[x.list] +
+    (x.t ? ' - added ' + remDate(x.t) : '') + (e && e.snap ? ' - ' + (JOBS_TABS[e.tab] || 'Saved') + ' estimate' : '') + (e && e.paid ? ' - Paid' : '');
+  document.getElementById('re-plain').style.display = e ? 'none' : 'block';
+  document.getElementById('re-job').style.display = e ? 'block' : 'none';
+  document.getElementById('re-offline').style.display = (e && cloudDeviceJoined() && !cloudActive()) ? 'block' : 'none';
+  document.getElementById('re-load').style.display = (e && e.snap) ? '' : 'none';
+  reEl('status').innerHTML = JOBS_STATUSES.map(s=>'<option value="' + s.v + '">' + jobsEsc(s.label) + '</option>').join('');
+  reEl('name').value = x.text;
+  reEl('cust').value = e ? c.name || '' : '';
+  reEl('title').value = e && e.title !== REM_TODO_TITLE ? e.title || '' : '';
+  reEl('phone').value = e ? c.phone || '' : '';
+  reEl('email').value = e ? c.email || '' : '';
+  reEl('status').value = jobsStatusNorm(e && e.status);
+  const grand = String((e && e.totals && e.totals.grand) || '');
+  reEl('amount').value = grand.replace(/^\$/, '');
+  reEl('amount').readOnly = !!(e && e.snap);
+  reEl('amount').title = e && e.snap ? 'From the saved estimate - use Open estimate to change it' : '';
+  reEl('notes').value = e ? (e.snap ? e.memo : e.noteText) || '' : '';
+  reEl('cnotes').value = e ? c.notes || '' : '';
+  const jobs = e ? (c.estimates || []).length : 0;
+  document.getElementById('re-many').textContent = jobs > 1 ? 'This customer has ' + jobs + ' jobs: a change to the customer name, phone or email applies to all of them.' : '';
+  const start = {};
+  REM_EDIT_FIELDS.forEach(k=>{ start[k] = reEl(k).value; });   // as the boxes hold them (a textarea tidies line breaks)
+  remEd = { id: x.id, eid: e ? e.id : null, cid: e ? c.id : null, start };
+  const wrap = document.getElementById('rem-edit-wrap');
+  wrap.style.display = 'flex'; wrap.scrollTop = 0;
+  document.getElementById('rem-edit').focus();
+}
+function remEditClose(){
+  const id = remEd && remEd.id;
+  remEd = null;
+  document.getElementById('rem-edit-wrap').style.display = 'none';
+  const b = id && document.querySelector('#rem-box .rem-item[data-id="' + id + '"] .rem-open');
+  if(b) b.focus();
+}
+function remEditCancel(){
+  if(remEditDirty()) cobaConfirm('Close without saving your changes?', remEditClose);
+  else remEditClose();
+}
+function remEditTidy(v){ return String(v || '').replace(/\s+/g, ' ').trim(); }
+// the name changed: nothing about its job moves; an older Undo for it would bring the old name back, so drop it
+function remRename(item){
+  if(remUndoItem && remUndoItem.id === item.id) remUndoHide();
+  remReplace(item, true);
+}
+// Save: only the boxes that were changed are written, so a change made on another device to
+// something else on the same job is not undone. Returns true once saved.
+function remEditSave(move, then){
+  if(!remEd) return false;
+  if(!remEditDirty()){ remEditClose(); if(then) then(); return true; }
+  const ed = remEd, changed = k=> reEl(k).value !== ed.start[k];
+  const item = remItems.find(y=>y.id === ed.id);
+  if(!ed.eid){
+    const text = remEditTidy(reEl('name').value).slice(0, 160);
+    if(!text){ notify('The name cannot be empty.'); return false; }
+    if(!item){ notify('That name was deleted (maybe on another device). Nothing was saved.'); return false; }
+    remRename(Object.assign({}, item, { text }));
+    remEditClose(); jobsToast('Saved'); if(then) then();
+    return true;
+  }
+  const f = remFindJob(ed.eid, ed.cid), e = f.e;
+  let c = f.c;
+  if(!e){ notify('That job was deleted (maybe on another device). Nothing was saved.'); return false; }
+  const name = remEditTidy(reEl('cust').value), oldKey = remNameKey(c.name);
+  if(changed('cust') && !name){ notify('The customer name cannot be empty.'); return false; }
+  const amt = reEl('amount').value.replace(/[$,\s]/g, '');
+  if(changed('amount') && amt !== '' && !/^(\d+(\.\d*)?|\.\d+)$/.test(amt)){ notify('The amount has to be a number.'); return false; }
+  const other = changed('cust') ? jobsData.customers.find(y=>y !== c && remNameKey(y.name) === remNameKey(name)) : null;
+  if(other && !move){
+    cobaConfirm(other.name + ' is already in Jobs & Customers. Move this job under them? ' + c.name + ' stays in the list; nothing is deleted.', ()=>remEditSave(true, then));
+    return false;
+  }
+  if(other){
+    if(!Array.isArray(other.estimates)) other.estimates = [];
+    c.estimates.splice(c.estimates.indexOf(e), 1);
+    other.estimates.unshift(e);
+    if(changed('phone') && reEl('phone').value.trim()) other.phone = reEl('phone').value.trim();
+    if(changed('email') && reEl('email').value.trim()) other.email = reEl('email').value.trim();
+    if(changed('cnotes') && reEl('cnotes').value.trim()) other.notes = [other.notes, reEl('cnotes').value.trim()].filter(Boolean).join('\n');
+    if(jobsActive && jobsActive.eid === e.id) jobsActive = { cid: other.id, eid: e.id };
+    c = other;
+    jobsOpen.add(c.id);
+  } else {
+    if(changed('cust')) c.name = name;
+    if(changed('phone')) c.phone = reEl('phone').value.trim();
+    if(changed('email')) c.email = reEl('email').value.trim();
+    if(changed('cnotes')) c.notes = reEl('cnotes').value;
+  }
+  if(changed('title')) e.title = remEditTidy(reEl('title').value) || (e.todo ? REM_TODO_TITLE : 'Logged job');
+  if(changed('status')) e.status = jobsStatusNorm(reEl('status').value);
+  if(changed('notes')) e[e.snap ? 'memo' : 'noteText'] = reEl('notes').value.trim();
+  if(changed('amount') && !e.snap) e.totals = Object.assign({}, e.totals, { grand: amt === '' ? '' : '$' + (+amt).toFixed(2) });
+  e.edited = true;   // v64: so deleting its To-Do name asks first
+  jobsSave(); jobsRenderSoon(); jobsActiveHint();
+  // the names on the lists follow a new customer name or job title
+  const label = (n, title)=> (n + (title && title !== REM_TODO_TITLE ? ' - ' + title : '')).replace(/\s+/g, ' ').trim().slice(0, 160);
+  const renamed = changed('cust') || changed('title');
+  if(item && (renamed || other)) remRename(Object.assign({}, item, { text: renamed ? label(c.name, e.title) : item.text, job: e.id, cid: c.id }));
+  if(changed('cust') && !other){
+    // their other names that start with the old customer name
+    remItems.filter(y=>y.id !== ed.id && y.cid === c.id && remNameKey(remSplitJob(y.text).name) === oldKey)
+      .forEach(y=>remRename(Object.assign({}, y, { text: label(c.name, remSplitJob(y.text).title) })));
+  }
+  remRender();
+  remEditClose(); jobsToast('Saved'); if(then) then();
+  return true;
+}
+// a name with no job (typed into To-Invoice, or older than v59): make one for it, then show its details
+function remEditAddJob(){
+  const x = remEd && remItems.find(y=>y.id === remEd.id); if(!x) return;
+  const item = Object.assign({}, x, { text: remEditTidy(reEl('name').value).slice(0, 160) || x.text });
+  delete item.job; delete item.cid;
+  const made = remTodoJob(item, Date.now());   // new ids, so a job added offline still reaches the cloud
+  if(!made) return;
+  if(item.list === 'invoice' || item.list === REM_ARCH){ made.e.archived = new Date().toISOString(); jobsSave(); jobsRenderSoon(); }
+  remRename(item);
+  remEditOpen(item.id);
+}
+function remEditLoad(){
+  if(!remEd || !remEd.eid) return;
+  const eid = remEd.eid, load = ()=>{ const f = remFindJob(eid); if(f.e) loadEstimate(f.c.id, eid, false); };
+  remEditSave(false, load);
+}
+document.addEventListener('keydown', ev=>{
+  if(!remEd || document.getElementById('coba-confirm-wrap').style.display === 'flex') return;
+  if(ev.key === 'Escape'){ ev.preventDefault(); remEditCancel(); }
+  else if(ev.key === 'Enter' && ev.target && ev.target.tagName === 'INPUT' && ev.target.closest('#rem-edit')){ ev.preventDefault(); remEditSave(); }
+});
+
 // live listener on the 'reminders' collection, started by cloudStart()
 function remListen(onErr){
   const fs = fb.fs;
