@@ -322,7 +322,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   const start = ['Bob Plumbing', 'Offline Co', 'After sign-out', 'Alpha', 'Bravo', 'Charlie'];
   ok(todo(A).join() === start.join() && todo(B).join() === start.join(), 'v62: start order, oldest on top: ' + todo(B).join(', '));
   const it0 = A.$('rem-list').querySelector('.rem-item');
-  ok(it0 && it0.children[0].className === 'rem-grip' && it0.children[1].className === 'rem-text rem-open' && it0.children[2].className === 'rem-date' && it0.children[3].className === 'rem-acts' && it0.children[3].children[0].className === 'rem-hold-btn' && it0.children[3].children[1].className === 'rem-mv' && it0.children[4].className === 'rem-del',
+  ok(it0 && it0.children[0].className === 'rem-grip' && it0.children[1].className === 'rem-show' && it0.children[2].className === 'rem-text rem-open' && it0.children[3].className === 'rem-date' && it0.children[4].className === 'rem-acts' && it0.children[4].children[0].className === 'rem-hold-btn' && it0.children[4].children[1].className === 'rem-mv' && it0.children[5].className === 'rem-del',
     'v48: each name = grip, text, date on the right, (v63: put on hold), (v50: move to To-Invoice), delete');
   ok(it0.getAttribute('data-id') === rid(A, 'Bob Plumbing') && it0.querySelector('.rem-grip').getAttribute('onpointerdown').indexOf(rid(A, 'Bob Plumbing')) > 0, 'v48: grip wired to its name');
   let w0 = server.writes;
@@ -498,7 +498,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   ok(zd.list === 'invoice' && zd.pt === z0.t && zd.po === z0.o && !('o' in zd) && zd.t > z0.t, 'v59: the move to To-Invoice remembers its To-Do date and place');
   B.w.remShow('invoice');
   const zRow = rowOf(B, zId);
-  ok(kids(zRow) === 'rem-grip,rem-text rem-open,rem-date,rem-back,rem-del', 'v59: a To-Invoice name = grip, text, date, back to To-Do, x: ' + kids(zRow));
+  ok(kids(zRow) === 'rem-grip,rem-show,rem-text rem-open,rem-date,rem-back,rem-del', 'v59: a To-Invoice name = grip, text, date, back to To-Do, x: ' + kids(zRow));
   ok(zRow.querySelector('.rem-back').title === 'Back to To-Do' && zRow.querySelector('.rem-del').title === 'Done - file it in Archived', 'v59: the buttons say what they do');
   zRow.querySelector('.rem-back').click(); await sleep(60);
   zd = doc59(zId);
@@ -625,7 +625,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   const h0 = Object.assign({}, rem(A).find(x => x.id === hId)), todoBefore63 = todo(A).join('|');
   ok(typeof h0.o === 'number' && h0.job && h0.cid, 'v63: a To-Do name with a place of its own and its job ids');
   const hRow = rowOf(A, hId);
-  ok(kids(hRow) === 'rem-grip,rem-text rem-open,rem-date,rem-acts,rem-del' && hRow.querySelector('.rem-hold-btn').title === 'Put On Hold', 'v63: every To-Do name has a pause button (Put On Hold): ' + kids(hRow));
+  ok(kids(hRow) === 'rem-grip,rem-show,rem-text rem-open,rem-date,rem-acts,rem-del' && hRow.querySelector('.rem-hold-btn').title === 'Put On Hold', 'v63: every To-Do name has a pause button (Put On Hold): ' + kids(hRow));
   ok(A.$('rem-hold') && A.$('rem-hold').closest('#rem-box') === A.$('rem-box') && !A.$('rem-hold').closest('#rem-list') && A.$('rem-n-hold').textContent === '0' && !A.$('rem-hold').classList.contains('open')
     && A.$('rem-hold-list').innerHTML === '' && A.$('rem-hold-hint').textContent === 'tap to show' && A.$('rem-hold-head').getAttribute('aria-expanded') === 'false', 'v63: On Hold section in the box under the list: empty and closed');
   ok(A.$('rem-hold').compareDocumentPosition(A.$('rem-arch')) & 4, 'v63: On Hold sits above Archived');

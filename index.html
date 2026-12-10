@@ -30,6 +30,13 @@
     .customer-bar .cb-field label { display: block; font-size: 10px; color: #888; margin-bottom: 2px; }
     .customer-bar input { width: 100%; padding: 6px 8px; border: 1px solid #ddd; border-radius: 5px; font-size: 13px; font-family: inherit; color: #1a1a1a; background: #fafafa; }
     .customer-bar input:focus { outline: none; border-color: #999; background: #fff; }
+    /* v65: job notes (one wide row that grows as you type) and the clear button in the bar's header line */
+    .customer-bar .cb-notes { grid-column: 1 / -1; }
+    .customer-bar textarea { width: 100%; box-sizing: border-box; display: block; padding: 6px 8px; border: 1px solid #ddd; border-radius: 5px; font-size: 13px; font-family: inherit; color: #1a1a1a; background: #fafafa; resize: vertical; min-height: 34px; max-height: 300px; line-height: 1.35; }
+    .customer-bar textarea:focus { outline: none; border-color: #999; background: #fff; }
+    .customer-bar .cb-lbl { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .cb-clear-btn { padding: 3px 10px; font-size: 11px; font-weight: 600; font-family: inherit; letter-spacing: 0; text-transform: none; color: #7a1515; background: #f2cfcf; border: 1px solid #a14444; border-radius: 5px; cursor: pointer; }
+    .cb-clear-btn:hover { background: #ebbcbc; }
 
     .tab-bar { display: flex; background: #252525; border-bottom: 1px solid #333; }
     .tab-btn { padding: 12px 22px; font-size: 13px; font-family: inherit; font-weight: 500; color: #888; background: transparent; border: none; cursor: pointer; border-bottom: 3px solid transparent; transition: color .15s, border-color .15s; display: flex; align-items: center; gap: 6px; }
@@ -253,6 +260,39 @@
     .jobs-empty { color:#999; font-size:14px; padding:2rem 0; text-align:center; }
     #jobs-toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#222; color:#fff; padding:10px 20px; border-radius:8px; font-size:14px; display:none; z-index:999; }
     @media (max-width:600px){ .jobs-est-total { margin-left:0; width:100%; } }
+    /* v65: the Jobs & Customers list (left side) is easier to read: near-black text, darker grey for the small
+       print, stronger borders, and buttons / status boxes that are clearly darker than the card they sit on */
+    .jobs-cust { border-color:#9d9d94; }
+    .jobs-cust-head { background:#e3e1d8; }
+    .jobs-cust-head:hover { background:#d6d4c9; }
+    .jobs-cust-name { color:#111; }
+    .jobs-cust-meta, .jobs-est-meta { color:#3d3d3d; }
+    .jobs-cust-body { border-top-color:#9d9d94; }
+    .jobs-cust-notes { border-color:#8a8a82; color:#111; }
+    .jobs-est { border-color:#b4b4aa; }
+    .jobs-est-title, .jobs-est-total { color:#111; }
+    .jobs-toolbar input[type=text] { border-color:#8a8a82; color:#111; }
+    .jobs-btn, .jobs-mini { background:#dedcd2; border-color:#76766d; color:#111; }
+    .jobs-btn:hover, .jobs-mini:hover { background:#cfcdc1; }
+    .jobs-mini.paid { background:#b7e7c8; border-color:#2f7d4f; color:#0f4a28; }
+    .jobs-mini.paid:hover { background:#9fdcb5; }
+    .jobs-mini.danger { background:#f2cfcf; border-color:#a14444; color:#7a1515; }
+    .jobs-mini.danger:hover { background:#ebbcbc; }
+    .jobs-status { border-color:#76766d; color:#111; }
+    .jobs-status.st-wait { background:#f6d66b; border-color:#a8861a; }
+    .jobs-status.st-go { background:#8fd3a8; border-color:#2f7d4f; }
+    .jobs-status.st-done { background:#cfcfcf; border-color:#777; color:#333; }
+    .jobs-paid-head { border-color:#9d9d94; background:#dedcd2; color:#222; }
+    .jobs-paid-head:hover { background:#cfcdc1; }
+    .jobs-paid-hint { color:#555; }
+    .jobs-empty { color:#555; }
+    .jobs-paid-body .jobs-cust { opacity:.85; }
+    /* v65: a job opened from the To-Do box flashes once so the eye finds it */
+    .jobs-est.jobs-flash { animation:jobsFlash 2.4s ease-out; }
+    @keyframes jobsFlash { 0%, 45% { background:#fde68a; box-shadow:0 0 0 3px #d97706; } 100% { box-shadow:0 0 0 0 transparent; } }
+    /* v65: the arrow on a To-Do name that shows its job in the Jobs & Customers list */
+    .rem-show { flex:none; width:24px; height:28px; padding:0; border:1px solid #76766d; border-radius:5px; background:#dedcd2; color:#111; font-size:15px; font-weight:700; line-height:1; font-family:inherit; cursor:pointer; }
+    .rem-show:hover, .rem-show:focus-visible { background:#bfdbfe; border-color:#1e40af; color:#1e3a8a; }
     /* ===== TO-DO / TO-INVOICE BOX (v42, Jobs tab) ===== */
     /* v60: the Jobs tab is a grid: jobs list | Notes | To-Do (was a flex row of two); the Notes column shrinks to a slim tab when folded */
     .jobs-layout { display:grid; grid-template-columns:minmax(0,1fr) auto 280px; grid-template-areas:"main notes todo"; gap:1.25rem; align-items:start; }
@@ -501,13 +541,14 @@
 
   <!-- PERSISTENT CUSTOMER BAR -->
   <div class="customer-bar">
-    <div class="cb-lbl">Customer &amp; job</div>
+    <div class="cb-lbl"><span>Customer &amp; job</span><button type="button" class="cb-clear-btn no-print" onclick="cbClear()" title="Empty the customer and job boxes for the next quote (saved jobs are not touched)">&#8634; Clear / new quote</button></div>
     <div class="cb-grid">
       <div class="cb-field"><label>Name</label><input type="text" id="cb-name" placeholder="Full name…"></div>
       <div class="cb-field"><label>Phone</label><input type="tel" id="cb-phone" placeholder="613-555-0100"></div>
       <div class="cb-field"><label>Email</label><input type="email" id="cb-email" placeholder="customer@email.com"></div>
       <div class="cb-field cb-title"><label>Job title<span class="cb-hint" id="cb-active-hint"></span></label><input type="text" id="cb-title" placeholder="e.g. 100 matchboxes, staff name tags…" onkeydown="if(event.key==='Enter')saveEstimate()"></div>
       <div class="cb-field" style="display:flex;align-items:flex-end"><button class="cb-save-btn" onclick="saveEstimate()" style="width:100%">&#128190; Save estimate</button></div>
+      <div class="cb-field cb-notes"><label>Job notes <span style="color:#aaa">(details, extras: saved with the job)</span></label><textarea id="cb-notes" rows="2" placeholder="Full details of the job, extras, what the customer asked for..." oninput="cbNotesGrow()"></textarea></div>
     </div>
   </div>
 
@@ -2573,6 +2614,7 @@ function saveEstimate(){
     f.style.display = 'block';
     document.getElementById('jl-cust').value = document.getElementById('cb-name').value.trim();
     document.getElementById('jl-title').value = document.getElementById('cb-title').value.trim();
+    document.getElementById('jl-notes').value = document.getElementById('cb-notes').value.trim();
     document.getElementById('jl-date').value = jobsLocalDate();
     document.getElementById('jl-cust').focus();
     return;
@@ -2583,6 +2625,7 @@ function saveEstimate(){
   const title = document.getElementById('cb-title').value.trim() || (JOBS_TABS[currentTab] + ' estimate');
   const snap = snapCapture(currentTab);
   const snapObj = { html: snap.html, fields: snap.fields, state: snap.state };
+  const notes = document.getElementById('cb-notes').value.trim();
 
   // update the open saved job in place (same customer + same tab), otherwise save a new one
   let existing = null;
@@ -2595,6 +2638,7 @@ function saveEstimate(){
     const ph = document.getElementById('cb-phone').value.trim(), em = document.getElementById('cb-email').value.trim();
     if(ph) cust.phone = ph; if(em) cust.email = em;
     Object.assign(existing.e, { title, totals: snap.totals, noteText: snap.noteText, snap: snapObj });
+    if(notes !== cbNotesBase) existing.e.memo = notes;   // v65: only a notes box that was changed here is written (the edit dialog / another device may have changed memo)
     jobsSave();
     jobsToast('Updated "' + title + '" for ' + cust.name);
   } else {
@@ -2610,6 +2654,7 @@ function saveEstimate(){
       noteText: snap.noteText,
       snap: snapObj
     };
+    if(notes) e.memo = notes;   // v65: an estimate job's own notes live in memo
     cust.estimates.unshift(e);
     jobsActive = { cid: cust.id, eid: e.id };
     jobsSave();
@@ -2617,7 +2662,32 @@ function saveEstimate(){
     jobsToast('Saved "' + title + '" under ' + cust.name + (td ? ' - added to To-Do' : ''));
   }
   jobsActiveHint();
+  cbNotesBase = notes;
   if(!document.getElementById('cb-title').value.trim()) document.getElementById('cb-title').value = title;
+}
+// v65: the Job notes box in the customer bar (an estimate job's memo). cbNotesBase = what the box held when the job
+// was loaded / last saved, so Save only writes the notes when they were changed here.
+let cbNotesBase = '';
+function cbNotesGrow(){
+  const t = document.getElementById('cb-notes'); if(!t) return;
+  t.style.height = 'auto';
+  t.style.height = Math.min(300, Math.max(34, t.scrollHeight + 2)) + 'px';
+}
+// v65: "Clear / new quote": empties the customer bar (name, phone, email, job title, notes) and lets go of the open
+// saved job, so the next Save makes a new job instead of updating the last one. Saved jobs are never touched. The
+// estimator tab itself is left as it is. If something typed has not been saved yet, it asks first.
+function cbClear(){
+  const ids = ['cb-name', 'cb-phone', 'cb-email', 'cb-title', 'cb-notes'];
+  const typed = ids.some(id=>document.getElementById(id).value.trim());
+  const go = ()=>{
+    ids.forEach(id=>{ document.getElementById(id).value = ''; });
+    jobsActive = null; cbNotesBase = '';
+    cbNotesGrow(); jobsActiveHint();
+    jobsToast('Customer and job boxes cleared - ready for the next quote');
+    document.getElementById('cb-name').focus();
+  };
+  if(typed && !jobsActive) cobaConfirm('Clear the customer and job boxes? What is typed there is not saved as a job yet.', go);
+  else go();
 }
 function jobsUpsertCustomer(name){
   const key = name.toLowerCase();
@@ -2672,6 +2742,9 @@ function loadEstimate(cid, eid, dup){
   document.getElementById('cb-email').value = c.email || '';
   if(dup){ jobsActive = null; document.getElementById('cb-title').value = e.title + ' (copy)'; }
   else   { jobsActive = { cid: c.id, eid: e.id }; document.getElementById('cb-title').value = e.title; }
+  document.getElementById('cb-notes').value = e.memo || '';   // v65
+  cbNotesBase = dup ? '' : (e.memo || '');
+  cbNotesGrow();
   jobsActiveHint();
   const legacyStk = e.tab === 'vinyl' && !document.getElementById('r-stk-mode');
   jobsToast((dup ? 'Duplicated as a new working copy - hit Save estimate to keep it' : 'Loaded "' + e.title + '"') + (legacyStk ? ' (classic sticker pricing - saved before market pricing)' : ''));
@@ -3829,6 +3902,7 @@ function remRender(){
     ? items.map(x=>'<div class="rem-item" data-id="' + x.id + '">' +
         '<button type="button" class="rem-grip" title="Drag to move (or use the up / down arrow keys)" aria-label="Move ' + jobsEsc(x.text) + '"' +
           ' onpointerdown="remDragStart(event, \'' + x.id + '\')" onkeydown="remGripKey(event, \'' + x.id + '\')"></button>' +
+        '<button type="button" class="rem-show" title="Show this job in Jobs &amp; Customers (left)" aria-label="Show ' + jobsEsc(x.text) + ' in the jobs list" onclick="remShowInList(\'' + x.id + '\')">&#8592;</button>' +
         remNameBtn(x) +
         (x.t ? '<span class="rem-date" data-t="' + (+x.t) + '" style="' + remAgeStyle(x.t, now) + '" title="' + jobsEsc(remAgeTitle(x.t, now)) + '">' + jobsEsc(remDate(x.t)) + '</span>' : '') +
         (x.list === 'todo'
@@ -3910,6 +3984,25 @@ function remNoMatch(n){
   const other = remView === 'todo' ? 'invoice' : 'todo', name = { todo: 'To-Do', invoice: 'To-Invoice' };
   return 'No matches on ' + name[remView] + '.' +
     (n[other] ? '<button type="button" class="rem-more" onclick="remShow(\'' + other + '\')">See ' + n[other] + ' on ' + name[other] + '</button>' : '');
+}
+// v65: the arrow on a To-Do name. Opens the name's job in the Jobs & Customers list on the left: clears the
+// search (it could hide the job), opens the customer card (and the Paid / Archived section when that is where
+// the job lives, for this visit only: the saved open / closed state is not touched), scrolls to the job and
+// flashes it. A name with no job yet (typed in a way that made none) just says so. Nothing is changed or deleted.
+function remShowInList(id){
+  const x = remItems.find(y=>y.id === id); if(!x) return;
+  const f = remJobOf(x), c = f.c, e = f.e;
+  if(!c || !e){ jobsToast('"' + x.text + '" has no job in the jobs list yet'); return; }
+  const s = document.getElementById('jobs-search'); if(s) s.value = '';
+  const pre = e.paid ? 'p:' : e.archived ? 'a:' : '';
+  if(e.paid) jobsPaidOpen = true; else if(e.archived) jobsArchOpen = true;
+  jobsOpen.add(pre + c.id);
+  renderJobs();
+  const row = document.querySelector('#jobs-list .jobs-est[data-eid="' + e.id + '"]');
+  if(!row) return;
+  row.scrollIntoView({ block:'center', behavior:'smooth' });
+  row.classList.remove('jobs-flash'); void row.offsetWidth; row.classList.add('jobs-flash');
+  setTimeout(()=>{ row.classList.remove('jobs-flash'); }, 2600);
 }
 function remNameBtn(x){
   return '<button type="button" class="rem-text rem-open" title="Open" onclick="remEditOpen(\'' + x.id + '\')">' + jobsEsc(x.text) + '</button>';
@@ -4481,13 +4574,14 @@ const W_BASE_OTHER = [
   { k: 'po-24x36', g: 'photo', name: 'Poster 24x36',     price: 31.99 },
   { k: 'scan',     g: 'other', name: 'Scan, per page',   price: 1.00 },
   { k: 'file',     g: 'other', name: 'Print from email or USB (file handling)', price: 2.00 },
+  { k: 'fee',      g: 'other', name: 'File handling / setup fee', price: 10.00, fixed: true },   // v65: flat $10, not times W_X; the price box on the sale is editable
   { k: 'custom',   g: 'other', name: 'Custom item',      price: 0 }
 ];
 // the prices charged: W_X times the market-based ones, to the cent
 function wTimes(n){ return Math.round(n * W_X * 100 + 1e-6) / 100; }   // v63: + 1e-6 so a half cent (0.345) rounds up
 const W_BREAKS = {};
 Object.keys(W_BASE_BREAKS).forEach(k=>{ W_BREAKS[k] = W_BASE_BREAKS[k].map(b=>[b[0], wTimes(b[1])]); });
-const W_OTHER = W_BASE_OTHER.map(x=>Object.assign({}, x, { price: wTimes(x.price) }));
+const W_OTHER = W_BASE_OTHER.map(x=>Object.assign({}, x, { price: x.fixed ? x.price : wTimes(x.price) }));
 // sources behind each price: [key, item, Staples Canada, Staples US in CAD, The UPS Store Canada]
 const W_SRC = [
   ['bw-let',  'B&W letter',    '$0.23 a side; $0.13 from 500 sides, $0.11 from 1,000, $0.09 from 10,000, $0.07 from 20,000', 'from $0.45-0.48 (US$0.32-0.34)', '$0.40 / 0.30 / 0.20 / 0.15 / 0.10 (1, 51, 201, 501, 1001+)'],
@@ -4499,7 +4593,8 @@ const W_SRC = [
   ['ph',      'Photo prints 4x6 / 5x7 / 8x10', 'same-day $0.36 / $1.29 / $4.85 (8x10 enlargement); next-day $0.28 / $0.99 / $2.79', '-', '-'],
   ['po',      'Posters 12x18 / 18x24 / 24x36', '$11.99 / $20.99 / $31.99', '-', '-'],
   ['scan',    'Scan, per page', '-', 'US price guides: B&W about $0.21, colour about $1.06', '$1.50 letter, $1.65 legal, $1.75 11x17'],
-  ['file',    'File from email or USB', '-', '-', '$2.00 for up to 10 files']
+  ['file',    'File from email or USB', '-', '-', '$2.00 for up to 10 files'],
+  ['fee',     'File handling / setup fee', 'none: your own flat fee', '-', '-']
 ];
 let wLines = [], wId = 0, wPrintAt = 0;
 

@@ -58,7 +58,15 @@ const typeQty = (X, id, q) => { X.set(id + '-q', q); X.w.wQty(id); };
   ok(rowHeads.join(' | ') === 'Letter 8.5x11 | Legal 8.5x14 | Tabloid 11x17 / 12x18 / 13x19', 'v61: the Tabloid row says 11x17 / 12x18 / 13x19: ' + rowHeads.join(' | '));
   ok(A.w.wItem('col-tab-2').name === 'Colour 11x17 / 12x18 / 13x19, 2-sided' && A.w.wUnit('col-tab-2', 1) === 3 && A.w.wUnit('bw-tab-1', 1) === 0.45,
     'v61: a tabloid sale line reads "' + A.w.wItem('col-tab-2').name + '", same price as before');
-  ok(A.w.document.querySelectorAll('#w-btns-photo .w-ibtn').length === 6 && A.w.document.querySelectorAll('#w-btns-other .w-ibtn').length === 3, 'photo / poster and other buttons');
+  // v65: File handling / setup fee: flat $10.00 (not 1.5 x), added as a line whose price box can be edited
+  ok(A.w.wItem('fee') && A.w.wItem('fee').price === 10 && A.w.wUnit('fee', 1) === 10, 'v65: the File handling / setup fee is a flat $10.00');
+  A.w.wAdd('fee');
+  const feeId = A.w.eval('wLines[wLines.length - 1]');
+  ok(A.w.document.getElementById(feeId + '-p').value === '10.00' && A.w.document.getElementById(feeId + '-d').value === 'File handling / setup fee', 'v65: the fee line starts at 10.00');
+  A.w.document.getElementById(feeId + '-p').value = '15'; A.w.wPrice(feeId);
+  ok(A.w.wTotals().lines.find(x => x.id === feeId).t === 15, 'v65: the fee price can be edited on the sale');
+  A.w.wRemove(feeId);
+  ok(A.w.document.querySelectorAll('#w-btns-photo .w-ibtn').length === 6 && A.w.document.querySelectorAll('#w-btns-other .w-ibtn').length === 4, 'photo / poster and other buttons (v65: + File handling / setup fee)');
   ok(A.w.document.querySelectorAll('#w-src-body tbody tr').length === A.w.eval('W_SRC.length'), 'sources table has a row per price');
   ok(/500\+ sides \$0\.20/.test(A.$('w-breaks').textContent), 'quantity breaks shown under the copy table');
   // v47: Staples Canada's real copy prices (per printed side, tiers by sides in the order), as captured Nov 13 2026.
@@ -87,7 +95,7 @@ const typeQty = (X, id, q) => { X.set(id + '-q', q); X.w.wQty(id); };
     'v63: the base tables are Staples Canada\'s own prices');
   const off = [];
   Object.keys(BB).forEach(k => BB[k].forEach((b, i) => { if (W[k][i][0] !== b[0] || Math.abs(W[k][i][1] - Math.round(b[1] * 150 + 1e-6) / 100) > 1e-9) off.push(k + ' ' + b[0]); }));
-  BO.forEach((x, i) => { if (WO[i].k !== x.k || Math.abs(WO[i].price - Math.round(x.price * 150 + 1e-6) / 100) > 1e-9) off.push(x.k); });
+  BO.forEach((x, i) => { const want = x.fixed ? x.price : Math.round(x.price * 150 + 1e-6) / 100; if (WO[i].k !== x.k || Math.abs(WO[i].price - want) > 1e-9) off.push(x.k); });   // v65: the flat file handling fee is not times 1.5
   ok(off.length === 0 && Object.keys(W).length === Object.keys(BB).length && WO.length === BO.length, 'v63: every walk-in price is 1.5 x its base price: ' + off.join(', '));
   ok(A.w.wUnit('ph-4x6', 1) === 0.54 && A.w.wUnit('ph-8x10', 1) === 7.28 && A.w.wUnit('po-24x36', 1) === 47.99 && A.w.wUnit('scan', 1) === 1.5 && A.w.wUnit('file', 1) === 3 && A.w.wUnit('custom', 1) === 0,
     'v63: photo prints, posters (Staples Canada same-day x 1.5), scan and file fee; custom item still typed');
