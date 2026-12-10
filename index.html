@@ -370,6 +370,44 @@
     .rem-open:hover, .rem-open:focus-visible { color:#1e40af; text-decoration:underline; }
     .rem-box.searching .rem-grip { visibility:hidden; }
     .rem-more { display:block; margin:8px auto 0; padding:4px 10px; font-size:12px; font-family:inherit; border:1px solid #ddd; border-radius:6px; background:#fff; color:#1e40af; cursor:pointer; }
+    /* v66: the To-Do / To-Invoice box (right side) gets the same contrast pass as the Jobs list (v65): near-black text,
+       darker grey small print, stronger borders, buttons clearly darker than the cards they sit on */
+    .rem-box { border-color:#9d9d94; }
+    .rem-tabs { border-bottom-color:#9d9d94; }
+    .rem-tab { color:#3d3d3d; background:#e3e1d8; }
+    .rem-tab:hover { color:#111; background:#d6d4c9; }
+    .rem-tab.on { color:#1e3a8a; background:#dbeafe; }
+    .rem-tab.inv.on { color:#14532d; background:#dcfce7; }
+    .rem-count { background:#cfcdc1; color:#111; }
+    .rem-add input[type=text], .rem-search input { border-color:#8a8a82; color:#111; }
+    .rem-add input::placeholder, .rem-search input::placeholder { color:#555; opacity:1; }
+    .rem-item { border-color:#9d9d94; }
+    .rem-text { color:#111; }
+    .rem-grip::before { background-image:radial-gradient(circle, #555 1.2px, transparent 1.6px); }
+    .rem-grip:hover { background:#dedcd2; }
+    .rem-grip:hover::before, .rem-grip:focus-visible::before { background-image:radial-gradient(circle, #111 1.2px, transparent 1.6px); }
+    .rem-del, .rem-mv, .rem-back, .rem-hold-btn { background:#dedcd2; border:1px solid #76766d; color:#222; opacity:1; }
+    .rem-del:hover, .rem-mv:hover, .rem-mv:focus-visible, .rem-back:hover, .rem-back:focus-visible, .rem-hold-btn:hover, .rem-hold-btn:focus-visible { background:#cfcdc1; }
+    .rem-del:hover { background:#f2cfcf; border-color:#a14444; color:#7a1515; }
+    .rem-box[data-view=invoice] #rem-list .rem-del:hover { background:#b7e7c8; border-color:#2f7d4f; color:#0f4a28; }
+    .rem-arch { border-top-color:#9d9d94; background:#e9e7de; }
+    .rem-arch-head { color:#222; }
+    .rem-arch-head:hover { background:#d6d4c9; color:#111; }
+    .rem-arch-chev { border-left-color:#444; }
+    .rem-arch-hint { color:#444; }
+    .rem-hold .rem-arch-head { color:#6b2d04; }
+    .rem-hold .rem-count { background:#f6d66b; color:#6b2d04; }
+    .rem-hold-item { background:#fffdf7; border-color:#c9a45a; }
+    .rem-arch-item { background:#fafaf8; border-color:#9d9d94; }
+    .rem-arch-item .rem-text { color:#222; }
+    .rem-arch-date { background:#d6d4c9; color:#222; border-color:#8a8a82; }
+    .rem-empty { color:#444; }
+    .rem-undo { color:#222; border-top-color:#a8861a; }
+    .rem-undo button { border-color:#76766d; background:#dedcd2; color:#111; }
+    .rem-more { border-color:#76766d; background:#dedcd2; color:#1e3a8a; }
+    #rem-edit-where, .re-hint { color:#444; }
+    #rem-edit label { color:#222; }
+    .re-warn { color:#6b5200; border-color:#a8861a; }
     #rem-edit-wrap { display:none; position:fixed; inset:0; z-index:990; background:rgba(0,0,0,.45); align-items:flex-start; justify-content:center; overflow-y:auto; padding:5vh 12px; }
     #rem-edit { width:100%; max-width:520px; margin:auto; box-sizing:border-box; background:#fff; border-radius:10px; padding:18px 20px; box-shadow:0 8px 30px rgba(0,0,0,.25); outline:none; }
     #rem-edit-head { font-size:16px; font-weight:600; overflow-wrap:anywhere; }
@@ -3854,7 +3892,7 @@ function remAgeDays(t, now){ return t ? Math.max(0, ((now || Date.now()) - t) / 
 function remAgeHue(t, now){ return Math.round(120 * (1 - Math.min(1, remAgeDays(t, now) / REM_FADE_DAYS))); }
 // v62: dark tags with white text (dark green ... olive ... dark red); the middle is a little lighter so yellow still reads as yellow
 function remAgeStyle(t, now){
-  const h = remAgeHue(t, now), l = Math.round(28 + 12 * (1 - Math.abs(h - 60) / 60));
+  const h = remAgeHue(t, now), l = Math.round(28 - 3 * (1 - Math.abs(h - 60) / 60));   // v66: was 28 -> 40 at the yellow middle (white on it was 2.3:1); now 28 -> 25, at least 5:1
   return 'background:hsl(' + h + ',72%,' + l + '%);color:#fff;border-color:hsl(' + h + ',72%,' + Math.max(16, l - 10) + '%)';
 }
 function remAgeTitle(t, now, label){
