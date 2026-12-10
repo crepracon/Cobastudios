@@ -318,6 +318,15 @@ kbd { font: 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(--sta
           </div>
         </section>
 
+        <section class="grp" id="bsrc-wrap" hidden>
+          <h2 class="lbl" id="l-bsrc">Bleed comes from</h2>
+          <div class="seg" role="radiogroup" aria-labelledby="l-bsrc">
+            <label><input type="radio" name="bleedMode" value="crop"><span>Extra photo</span></label>
+            <label><input type="radio" name="bleedMode" value="mirror"><span>Mirrored edges</span></label>
+          </div>
+          <p class="hint" id="bsrc-hint"></p>
+        </section>
+
         <section class="grp">
           <h2 class="lbl" id="l-fit">Starting crop</h2>
           <div class="seg" role="radiogroup" aria-labelledby="l-fit">
@@ -363,7 +372,7 @@ kbd { font: 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(--sta
     <section class="empty" id="empty" aria-labelledby="empty-title">
       <div class="proof" aria-hidden="true"><div class="pg"></div><i class="cm tl"></i><i class="cm tr"></i><i class="cm bl"></i><i class="cm br"></i></div>
       <h2 id="empty-title">Drop photos or a whole folder here</h2>
-      <p class="sub">JPG, PNG or WebP. Each photo becomes its own CMYK PDF at the size on the left. Photos stay on this computer; nothing is uploaded.</p>
+      <p class="sub">JPG, PNG, WebP or PDF (each page of a PDF counts as one photo). Each photo becomes its own CMYK PDF at the size on the left. Photos stay on this computer; nothing is uploaded.</p>
       <div class="row">
         <button class="btn primary" id="e-add" type="button">Choose photos</button>
         <button class="btn" id="e-add-dir" type="button">Choose a folder</button>
@@ -408,7 +417,7 @@ kbd { font: 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(--sta
   </main>
 </div>
 
-<input type="file" id="file-in" accept="image/*,.heic,.heif" multiple hidden>
+<input type="file" id="file-in" accept="image/*,.heic,.heif,.pdf,application/pdf" multiple hidden>
 <input type="file" id="dir-in" webkitdirectory multiple hidden>
 <div class="dropveil" id="veil" hidden><div>Drop to add photos</div></div>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -543,7 +552,7 @@ const PRESETS = [
   { id: '8x8', w: 8, h: 8 }, { id: '8.5x11', w: 8.5, h: 11, note: 'Letter' }, { id: '11x14', w: 11, h: 14 },
   { id: '12x18', w: 12, h: 18 }, { id: '13x19', w: 13, h: 19 }, { id: 'custom' }
 ];
-const DEFAULTS = { size: '4x6', cw: 4, ch: 6, orient: 'auto', ppi: 600, bleed: 0, fit: 'fill', color: 'profiled', exists: 'skip' };
+const DEFAULTS = { size: '4x6', cw: 4, ch: 6, orient: 'auto', ppi: 600, bleed: 0, bleedMode: 'crop', fit: 'fill', color: 'profiled', exists: 'skip' };
 const KEY = 'coba-photo-pdf-v1';   // the only localStorage key this page reads or writes (never the estimator's)
 const S = { ...DEFAULTS };
 try {
@@ -573,7 +582,11 @@ function pageFor(it) {
   const o = it.orient !== 'inherit' ? it.orient : S.orient;
   const land = o === 'landscape' || (o === 'auto' && Wo > Ho);
   const tw = land ? long : short, th = land ? short : long, bl = +S.bleed;
-  return { Wo, Ho, tw, th, bl, fw: tw + 2 * bl, fh: th + 2 * bl, land };
+  /* Mirrored bleed: the crop is the trim size only; the bleed ring is built at export by
+     reflecting the edges, so the editor, cards and ppi all work on the trim area (mbl = the ring). */
+  const mir = bl > 0 && S.bleedMode === 'mirror';
+  if (mir) return { Wo, Ho, tw, th, bl: 0, mbl: bl, fw: tw, fh: th, land };
+  return { Wo, Ho, tw, th, bl, mbl: 0, fw: tw + 2 * bl, fh: th + 2 * bl, land };
 }
 function axisClamp(c, size, full) { const a = size / 2, b = full - size / 2; return clamp(c, Math.min(a, b), Math.max(a, b)); }
 function layoutFor(it) {
@@ -791,7 +804,8 @@ function workerMain() {
     try {
       const Wb = bmp.width, Hb = bmp.height, q = m.rot % 180 !== 0;
       const Wo = q ? Hb : Wb, Ho = q ? Wb : Hb;
-      const X0 = m.rect.x * Wo, Y0 = m.rect.y * Ho, s = m.pxW / (m.rect.w * Wo);
+      const mir = !!m.mirror, bx = mir ? m.bleedPx : 0;
+      const X0 = m.rect.x * Wo, Y0 = m.rect.y * Ho, s = (mir ? m.trimW : m.pxW) / (m.rect.w * Wo);
       const W = m.pxW, H = m.pxH;
       const stripH = Math.max(8, Math.min(H, Math.floor(4194304 / W)));
       const cv = new OffscreenCanvas(W, stripH);
@@ -820,9 +834,12 @@ function workerMain() {
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, h);
             ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-            ctx.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s - y0);
-            rotate(ctx, m.rot, Wb, Hb);
-            ctx.drawImage(bmp, 0, 0);
+            if (mir) drawMirrored(ctx, bmp, m, { s, X0, Y0, bx, W, H, Wb, Hb }, y0, h);
+            else {
+              ctx.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s - y0);
+              rotate(ctx, m.rot, Wb, Hb);
+              ctx.drawImage(bmp, 0, 0);
+            }
             const px = ctx.getImageData(0, 0, W, h).data;
             const out = new Uint8Array(h * (W * 4 + 1));
             convertRows(px, W, h, out, prev, profiled);
@@ -840,6 +857,33 @@ function workerMain() {
       if (sink) await sink.abort();
       throw err;
     } finally { bmp.close(); }
+  }
+
+  /* Mirrored bleed. The page is a 3 x 3 grid: the trim area in the middle (drawn normally) and eight
+     regions around it, each drawn from the same photo reflected about the trim edge. Every region is
+     clipped to a whole-pixel rectangle and the reflection axes sit on whole pixels, so the mirror
+     starts exactly where the photo ends: no gap, no offset, no resampling difference at the seam. */
+  function drawMirrored(ctx, bmp, m, g, y0, h) {
+    const { s, X0, Y0, bx, W, H, Wb, Hb } = g, TW = m.trimW, TH = m.trimH;
+    const xs = [[0, bx, -1], [bx, bx + TW, 0], [bx + TW, W, 1]];
+    const ys = [[0, bx, -1], [bx, bx + TH, 0], [bx + TH, H, 1]];
+    for (const [ya, yb, my] of ys) {
+      const ca = Math.max(ya, y0), cb = Math.min(yb, y0 + h);
+      if (cb <= ca) continue;
+      const ay = my === 0 ? s : -s;
+      const ey = (my === 0 ? bx - Y0 * s : my < 0 ? bx + Y0 * s : bx + 2 * TH + Y0 * s) - y0;
+      for (const [xa, xb, mx] of xs) {
+        const ax = mx === 0 ? s : -s;
+        const ex = mx === 0 ? bx - X0 * s : mx < 0 ? bx + X0 * s : bx + 2 * TW + X0 * s;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(xa, ca - y0, xb - xa, cb - ca); ctx.clip();
+        ctx.setTransform(ax, 0, 0, ay, ex, ey);
+        rotate(ctx, m.rot, Wb, Hb);
+        ctx.drawImage(bmp, 0, 0);
+        ctx.restore();
+      }
+    }
   }
 
   function pdfText(str) {
@@ -981,7 +1025,7 @@ function bindSettings() {
   }
   sel.value = S.size; $('#cw').value = S.cw; $('#ch').value = S.ch;
   $('#ppi').value = String(S.ppi); $('#bleed').value = String(S.bleed); $('#color').value = S.color;
-  for (const name of ['orient', 'fit', 'exists']) { const r = $(`input[name=${name}][value="${S[name]}"]`); if (r) r.checked = true; }
+  for (const name of ['orient', 'bleedMode', 'fit', 'exists']) { const r = $(`input[name=${name}][value="${S[name]}"]`); if (r) r.checked = true; }
 
   sel.addEventListener('change', () => { S.size = sel.value; changed(); });
   for (const id of ['cw', 'ch']) $('#' + id).addEventListener('change', e => {
@@ -990,7 +1034,7 @@ function bindSettings() {
   $('#ppi').addEventListener('change', e => { S.ppi = +e.target.value; changed(); });
   $('#bleed').addEventListener('change', e => { S.bleed = +e.target.value; changed(); });
   $('#color').addEventListener('change', e => { S.color = e.target.value; changed(); });
-  for (const name of ['orient', 'fit', 'exists']) $$(`input[name=${name}]`).forEach(r => r.addEventListener('change', () => { S[name] = r.value; changed(); }));
+  for (const name of ['orient', 'bleedMode', 'fit', 'exists']) $$(`input[name=${name}]`).forEach(r => r.addEventListener('change', () => { S[name] = r.value; changed(); }));
   $('#pick').addEventListener('click', () => { pickFolder(); });
   $('#settings').addEventListener('submit', e => e.preventDefault());
 }
@@ -999,7 +1043,11 @@ function refreshSettingsText() {
   $('#custom').hidden = S.size !== 'custom';
   const [a, b] = pageDims(), short = Math.min(a, b), long = Math.max(a, b);
   const orientTxt = S.orient === 'auto' ? '' : ' ' + S.orient;
-  const bleedTxt = S.bleed ? ` + ${FRACTIONS[S.bleed] || num(S.bleed)} in bleed` : '';
+  const bleedTxt = S.bleed ? ` + ${FRACTIONS[S.bleed] || num(S.bleed)} in ${S.bleedMode === 'mirror' ? 'mirrored ' : ''}bleed` : '';
+  $('#bsrc-wrap').hidden = !S.bleed;
+  $('#bsrc-hint').textContent = S.bleedMode === 'mirror'
+    ? "For files that have no bleed. The edges of the trim area are mirrored outward, pixel to pixel, so the cut can wander without showing white."
+    : "The bleed is extra photo outside the trim, so the photo is cropped a little larger.";
   $('#spec').textContent = `${num(short)} ${TIMES} ${num(long)} in${orientTxt}${bleedTxt}${DOT}${S.ppi} ppi${DOT}CMYK ${S.color === 'profiled' ? 'GRACoL' : 'simple'}`;
   $('#fit-hint').textContent = S.fit === 'fill'
     ? "Each photo covers the whole page; edges that don't fit are trimmed. Photos you've adjusted keep your crop."
@@ -1033,6 +1081,79 @@ function dirName() { return (outDir && outDir.name) || 'the chosen folder'; }
 
 /* ---------- adding photos ---------- */
 const IMG_EXT = /\.(jpe?g|jfif|png|webp|gif|bmp|avif|heic|heif|tiff?)$/i;
+/* ---------- PDF input (Dec 10 2026) ----------
+   A PDF dropped in is drawn page by page with pdf.js (the two files in vendor/, loaded only when a PDF
+   arrives, from this same site) and each page goes on as a PNG, so it gets the same crop, mirrored bleed
+   and CMYK export as a photo. The page is drawn at the chosen output ppi (capped at 40 megapixels).
+   Colour: pdf.js hands back RGB, so a PDF's own CMYK values are not kept; the GRACoL conversion is made from that. */
+const PDF_EXT = /\.pdf$/i, PDF_MAX_PX = 40e6, PDF_MAX_PAGES = 60;
+const isPdf = f => f.type === 'application/pdf' || PDF_EXT.test(f.name);
+let pdfLibP = null;
+function loadPdfLib() {
+  if (!pdfLibP) pdfLibP = import('./vendor/pdf.min.mjs').then(lib => {
+    lib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', location.href).href;
+    return lib;
+  });
+  pdfLibP.catch(() => { pdfLibP = null; });
+  return pdfLibP;
+}
+async function pdfToImages(f) {
+  const lib = await loadPdfLib();
+  let doc, task;
+  try { task = lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }); doc = await task.promise; }
+  catch (e) {
+    throw new Error(e && e.name === 'PasswordException' ? 'This PDF is password protected.' : 'This PDF could not be opened.');
+  }
+  const out = [], n = Math.min(doc.numPages, PDF_MAX_PAGES), base = f.name.replace(PDF_EXT, '');
+  let total = doc.numPages;
+  try {
+    for (let i = 1; i <= n; i++) {
+      const page = await doc.getPage(i), v1 = page.getViewport({ scale: 1 });
+      let scale = S.ppi / 72;
+      const px = v1.width * v1.height * scale * scale;
+      if (px > PDF_MAX_PX) scale *= Math.sqrt(PDF_MAX_PX / px);
+      const vp = page.getViewport({ scale });
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp, canvas: c, background: 'rgb(255,255,255)' }).promise;
+      const blob = await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Could not draw the page.')), 'image/png'));
+      c.width = c.height = 0;
+      page.cleanup();
+      // "-print" keeps the output from taking the source PDF's own name; a page number only when there is more than one
+      const name = base + (doc.numPages > 1 ? ' p' + i : '') + '-print.png';
+      out.push({ file: new File([blob], name, { type: 'image/png', lastModified: f.lastModified }), wIn: v1.width / 72, hIn: v1.height / 72 });
+    }
+  } finally { total = doc.numPages; task.destroy(); }
+  return { pages: out, total, capped: total > n };
+}
+async function ingest(list) {
+  const pdfs = list.filter(isPdf), rest = list.filter(f => !isPdf(f)), made = [];
+  if (pdfs.length) {
+    toast(pdfs.length === 1 ? 'Reading the PDF...' : `Reading ${pdfs.length} PDFs...`);
+    for (const f of pdfs) {
+      try {
+        const r = await pdfToImages(f);
+        made.push(...r.pages);
+        if (r.capped) toast(`${f.name} has ${r.total} pages; the first ${PDF_MAX_PAGES} were added.`);
+      } catch (e) { console.warn('PDF input failed', e); toast(`${f.name}: ${e && e.message ? e.message : 'could not be read.'}`); }
+    }
+  }
+  const had = items.length;
+  addFiles(rest.concat(made.map(m => m.file)));
+  // first thing dropped is a PDF: set the size to its page so the crop is the whole page (not saved over a size you set yourself)
+  if (made.length && !had && !rest.length) {
+    const w = Math.round(made[0].wIn * 100) / 100, h = Math.round(made[0].hIn * 100) / 100;
+    if (made.every(m => Math.abs(m.wIn - made[0].wIn) < 0.02 && Math.abs(m.hIn - made[0].hIn) < 0.02)) {
+      const [a, b] = pageDims();
+      if (Math.abs(Math.min(a, b) - Math.min(w, h)) > 0.01 || Math.abs(Math.max(a, b) - Math.max(w, h)) > 0.01) {
+        S.size = 'custom'; S.cw = clamp(w, 0.5, 60); S.ch = clamp(h, 0.5, 60);
+        $('#size').value = 'custom'; $('#cw').value = S.cw; $('#ch').value = S.ch;
+        changed();
+        toast(`Size set to ${num(S.cw)} ${TIMES} ${num(S.ch)} in to match the PDF page.`);
+      }
+    }
+  }
+}
 function addFiles(list) {
   const known = new Set(items.map(it => it.key));
   const added = []; let skippedTypes = 0;
@@ -1149,8 +1270,8 @@ function bindInputs() {
   const fi = $('#file-in'), di = $('#dir-in');
   for (const id of ['add', 'e-add']) $('#' + id).addEventListener('click', () => fi.click());
   for (const id of ['add-dir', 'e-add-dir']) $('#' + id).addEventListener('click', () => di.click());
-  fi.addEventListener('change', () => { addFiles(Array.from(fi.files)); fi.value = ''; });
-  di.addEventListener('change', () => { addFiles(Array.from(di.files)); di.value = ''; });
+  fi.addEventListener('change', () => { ingest(Array.from(fi.files)); fi.value = ''; });
+  di.addEventListener('change', () => { ingest(Array.from(di.files)); di.value = ''; });
   $('#samples').addEventListener('click', loadSamples);
   $$('input[name=filter]').forEach(r => r.addEventListener('change', () => { filter = r.value; updateCounts(); }));
 
@@ -1172,7 +1293,7 @@ function bindInputs() {
     if (!hasFiles(e)) return;
     e.preventDefault(); depth = 0; veil.hidden = true;
     if (!SUPPORTED) return;
-    addFiles(await filesFromDrop(e.dataTransfer));
+    ingest(await filesFromDrop(e.dataTransfer));
   });
 }
 async function filesFromDrop(dt) {
@@ -1550,6 +1671,13 @@ async function exportOne(it, r) {
     const L = layoutFor(it);
     const msg = { type: 'render', file: it.file, rot: it.rot, rect: L.rect, pxW: L.pxW, pxH: L.pxH,
       wPt: L.fw * 72, hPt: L.fh * 72, bleedPt: L.bl * 72, mode: S.color, title: baseName(it.name), fh: null };
+    if (L.mbl) {
+      /* Whole pixels everywhere: the bleed is rounded to a pixel count and the page size and TrimBox are
+         derived from pixels, so the trim line sits exactly on the seam between photo and mirror. */
+      const bpx = Math.max(1, Math.round(L.mbl * S.ppi));
+      Object.assign(msg, { mirror: true, bleedPx: bpx, trimW: L.pxW, trimH: L.pxH, pxW: L.pxW + 2 * bpx, pxH: L.pxH + 2 * bpx });
+      msg.wPt = msg.pxW / S.ppi * 72; msg.hPt = msg.pxH / S.ppi * 72; msg.bleedPt = bpx / S.ppi * 72;
+    }
     if (r.useFolder) {
       const state = await fileState(outDir, it.outName);
       if (state === 'full' && S.exists === 'skip') { it.status = 'skipped'; r.skipped++; return; }
@@ -1632,6 +1760,7 @@ updateCounts();
 
 // For troubleshooting from the browser console, and for tools/smoke-photo-pdf.js.
 window.photoPdf = {
+  pdfToImages, ingest,
   items, settings: S, pool, layoutFor, addFiles, startExport,
   useFolder(dir) { outDir = dir; folderBlocked = false; updateOutputUI(); },
   useDownloads() { folderBlocked = true; outDir = null; updateOutputUI(); }
