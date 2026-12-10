@@ -287,6 +287,16 @@
     .jobs-paid-hint { color:#555; }
     .jobs-empty { color:#555; }
     .jobs-paid-body .jobs-cust { opacity:.85; }
+    /* v67 DRAFT: status you can read from across the room. A big badge under each customer name (one per stage among
+       its open jobs, with a count when more than one) and a bigger, bolder status box on each job. Same colours as before. */
+    .jobs-badges { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+    .jobs-badge { display:inline-flex; align-items:center; gap:6px; padding:3px 11px; border:2px solid; border-radius:999px; font-size:13px; font-weight:800; letter-spacing:.03em; text-transform:uppercase; line-height:1.25; white-space:nowrap; color:#111; }
+    .jobs-badge b { font-weight:900; font-size:14px; }
+    .jobs-badge.st-wait { background:#f6d66b; border-color:#a8861a; }
+    .jobs-badge.st-go { background:#8fd3a8; border-color:#2f7d4f; color:#0b3d20; }
+    .jobs-badge.st-done { background:#cfcfcf; border-color:#777; color:#333; }
+    .jobs-status { font-size:14px; font-weight:700; padding:7px 10px; border-width:2px; }
+    .jobs-dot { width:16px; height:16px; }
     /* v65: a job opened from the To-Do box flashes once so the eye finds it */
     .jobs-est.jobs-flash { animation:jobsFlash 2.4s ease-out; }
     @keyframes jobsFlash { 0%, 45% { background:#fde68a; box-shadow:0 0 0 3px #d97706; } 100% { box-shadow:0 0 0 0 transparent; } }
@@ -2917,6 +2927,13 @@ function jobsEstRow(c, e, mode){   // mode: falsy = open job, true = Paid, 'arch
     noteLine +
     '</div>';
 }
+// v67 draft: one badge per stage among a customer's open jobs (Waiting, In Production, Done), with the count when more than one
+function jobsStatusBadges(ests){
+  const n = {};
+  ests.forEach(e=>{ const v = jobsStatusNorm(e.status); n[v] = (n[v] || 0) + 1; });
+  const h = JOBS_STATUSES.filter(s=>n[s.v]).map(s=>'<span class="jobs-badge ' + s.cls + '" title="' + jobsEsc(s.label) + '">' + jobsEsc(s.v) + (n[s.v] > 1 ? ' <b>' + n[s.v] + '</b>' : '') + '</span>').join('');
+  return h ? '<div class="jobs-badges">' + h + '</div>' : '';
+}
 function jobsCustCard(c, ests, mode, q, nPaid, nArch){
   const inPaid = mode === true, inArch = mode === 'arch';
   const key = (inPaid ? 'p:' : inArch ? 'a:' : '') + c.id;
@@ -2928,7 +2945,7 @@ function jobsCustCard(c, ests, mode, q, nPaid, nArch){
     : (c.estimates.length - hidden) + ' estimate(s)' + (nPaid ? ' &middot; ' + nPaid + ' paid' : '') + (nArch ? ' &middot; ' + nArch + ' archived' : '');
   return '<div class="jobs-cust' + ((q || jobsOpen.has(key)) ? ' open' : '') + '">' +
     '<div class="jobs-cust-head" onclick="toggleCust(this,\'' + key + '\')">' +
-      '<div><div class="jobs-cust-name">' + jobsEsc(c.name) + '</div><div class="jobs-cust-meta">' + meta + '</div></div>' +
+      '<div><div class="jobs-cust-name">' + jobsEsc(c.name) + '</div><div class="jobs-cust-meta">' + meta + '</div>' + (mode ? '' : jobsStatusBadges(ests)) + '</div>' +
       '<div class="jobs-cust-meta">' + count + '</div>' +
     '</div>' +
     '<div class="jobs-cust-body">' +
