@@ -293,6 +293,47 @@
     /* v65: the arrow on a To-Do name that shows its job in the Jobs & Customers list */
     .rem-show { flex:none; width:24px; height:28px; padding:0; border:1px solid #76766d; border-radius:5px; background:#dedcd2; color:#111; font-size:15px; font-weight:700; line-height:1; font-family:inherit; cursor:pointer; }
     .rem-show:hover, .rem-show:focus-visible { background:#bfdbfe; border-color:#1e40af; color:#1e3a8a; }
+    /* ===== YEAR-END COUNT (v67 draft, Inventory tab) ===== */
+    #yc-page { display:none; max-width:1000px; margin:0 auto; padding:16px; color:#111; font-size:14px; }
+    body.yc-open .wrapper { display:none !important; }
+    body.yc-open #yc-page { display:block; }
+    .yc-top { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+    .yc-top h1 { font-size:22px; margin:0; margin-right:auto; }
+    .yc-meta { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:flex-end; margin-bottom:10px; }
+    .yc-meta label { display:flex; flex-direction:column; gap:3px; font-size:12px; font-weight:600; color:#333; }
+    .yc-meta input[type=text], .yc-meta input[type=date], .yc-meta select { padding:7px 9px; border:1px solid #8a8a82; border-radius:6px; font-size:14px; font-family:inherit; background:#fff; color:#111; }
+    .yc-progress { font-weight:700; padding:6px 12px; border-radius:20px; background:#f3e8ff; color:#581c87; border:1px solid #c4a2e8; white-space:nowrap; }
+    .yc-note { font-size:12px; color:#444; margin:0 0 14px; line-height:1.5; }
+    .yc-sec { margin-bottom:20px; }
+    .yc-sec h3 { font-size:15px; margin:0 0 6px; padding:6px 10px; background:#e9e7de; border:1px solid #9d9d94; border-radius:6px 6px 0 0; }
+    .yc-table { width:100%; border-collapse:collapse; }
+    .yc-table th { text-align:left; font-size:12px; padding:5px 8px; border:1px solid #9d9d94; background:#f3f2ec; }
+    .yc-table td { padding:4px 8px; border:1px solid #b4b4aa; vertical-align:middle; }
+    .yc-item b { font-weight:600; }
+    .yc-sub { font-size:12px; color:#444; }
+    .yc-table td.yc-qty { width:110px; }
+    .yc-table td.yc-qty input { width:100%; box-sizing:border-box; font-size:16px; font-weight:700; padding:6px 8px; border:2px solid #7c3aed; border-radius:6px; text-align:right; background:#faf5ff; color:#111; }
+    .yc-table td.yc-qty input:focus { outline:2px solid #c4a2e8; }
+    .yc-table td.yc-nt input, .yc-table td.yc-nm input { width:100%; box-sizing:border-box; font-size:13px; padding:6px 8px; border:1px solid #b4b4aa; border-radius:6px; font-family:inherit; background:#fff; color:#111; }
+    .yc-table tr.yc-done td.yc-qty input { background:#dcfce7; border-color:#2f7d4f; }
+    .yc-only-todo tr[data-done="1"], .yc-only-done tr[data-done="0"] { display:none; }
+    .yc-empty-sec { display:none; }
+    #yc-page .btn-light { color:#222; border-color:#76766d; background:#fff; }
+    #yc-page input::placeholder { color:#666; opacity:1; }
+    .yc-del { border:1px solid #76766d; background:#dedcd2; border-radius:5px; cursor:pointer; padding:2px 8px; font-size:14px; }
+    @media (max-width:640px){ .yc-sup { display:none; } #yc-page { padding:10px; } }
+    @media print {
+      body.yc-open { background:#fff; padding:0; }
+      #yc-page { padding:0; max-width:none; font-size:11pt; }
+      #yc-page .no-print { display:none !important; }
+      .yc-sec { break-inside:auto; }
+      .yc-table tr { break-inside:avoid; }
+      .yc-table thead { display:table-header-group; }
+      .yc-table td.yc-qty input, .yc-table td.yc-nt input, .yc-table td.yc-nm input { border:none; border-bottom:1px solid #000; border-radius:0; background:#fff !important; }
+      .yc-meta input, .yc-meta select { border:none; border-bottom:1px solid #000; border-radius:0; padding-left:0; }
+      .yc-sec h3 { background:#eee; }
+      #yc-page input::placeholder { color:transparent; }
+    }
     /* ===== TO-DO / TO-INVOICE BOX (v42, Jobs tab) ===== */
     /* v60: the Jobs tab is a grid: jobs list | Notes | To-Do (was a flex row of two); the Notes column shrinks to a slim tab when folded */
     .jobs-layout { display:grid; grid-template-columns:minmax(0,1fr) auto 280px; grid-template-areas:"main notes todo"; gap:1.25rem; align-items:start; }
@@ -2181,7 +2222,8 @@
           <div style="font-size:13px;font-weight:700;color:#6b21a8;margin-bottom:4px">Inventory Manager</div>
           <div style="font-size:12px;color:#7e22ce;line-height:1.6">Manage all your back-end costs here. Changes save automatically to this browser and instantly update the dropdowns in both estimators. You can add, edit, or remove any item. This replaces your Google Sheets — everything lives in the app.</div>
         </div>
-        <span id="inv-save-status" class="inv-save-badge saved" style="flex-shrink:0;margin-left:auto">✓ Saved</span>
+        <button class="btn-dark no-print" style="flex-shrink:0;margin-left:auto" onclick="ycOpen()" title="A separate page that lists this inventory with a quantity box for each item. It never changes the inventory.">📋 Year-end count</button>
+        <span id="inv-save-status" class="inv-save-badge saved" style="flex-shrink:0">✓ Saved</span>
       </div>
 
       <!-- ROLAND INKS + EPSON INKS -->
@@ -2374,6 +2416,8 @@
 </div><!-- /wrapper -->
 <!-- Walk-ins receipt (v44): filled by wPrint(), printed on its own (body.w-printing) -->
 <div id="w-receipt"></div>
+<!-- v67 draft: Year-end count page (Inventory tab > Year-end count). Replaces the app view while open; reads the inventory, never writes it -->
+<div id="yc-page" aria-label="Year-end inventory count"></div>
 <!-- v49: Coba Studios logo for the receipt, rebuilt from a screenshot of the invoice (circle, ring and
      "Coba" redrawn as vectors; "Studios & Print House" kept as a small picture). Swap in the original
      logo file here when there is one. -->
@@ -5453,6 +5497,159 @@ function invImport(input){
   input.value = '';
 }
 
+// ===== YEAR-END COUNT (v67 draft) =====
+// A separate page (Inventory tab > Year-end count) that lists the Inventory with a quantity box for each item.
+// It only READS `inventory`, never writes it. The count is saved on this device under its own key; a blank box
+// = not counted yet, 0 = counted and none left. Items renamed / removed in the Inventory after being counted stay
+// on the page under "No longer on the inventory list" so a number is never lost; extra lines can be added for
+// things the Inventory does not have.
+const YC_KEY = 'coba-yearcount-v1';
+let yc = null, ycDefs = {}, ycScroll = 0, ycOldTitle = '', ycArmed = 0;
+function ycH(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function ycBlank(){ return { v: 1, date: '', by: '', items: {}, extra: [] }; }
+function ycLoad(){
+  try{ const s = JSON.parse(localStorage.getItem(YC_KEY) || 'null'); if(s && typeof s === 'object' && s.items && typeof s.items === 'object'){ if(!Array.isArray(s.extra)) s.extra = []; return s; } }catch(e){}
+  return ycBlank();
+}
+function ycSave(){
+  let ok = true;
+  try{ localStorage.setItem(YC_KEY, JSON.stringify(yc)); }catch(e){ ok = false; }
+  const el = document.getElementById('yc-status');
+  if(el){ el.textContent = ok ? '✓ Saved on this device' : '⚠ Could not save'; el.style.color = ok ? '#166534' : '#b91c1c'; }
+}
+function ycToday(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function ycHas(v){ return String(v == null ? '' : v).trim() !== ''; }
+// the Inventory as the count page lists it: sections of { key, label, sub, code, sup }
+function ycSections(){
+  const I = (typeof inventory === 'object' && inventory) || {}, S = [];
+  const add = (id, title, list, f)=>{ S.push({ id, title, rows: (Array.isArray(list) ? list : []).map(f) }); };
+  add('inks', 'Inks', I.inks, o=>({ label: o.name, sub: [o.printer, o.brand, o.size].filter(Boolean).join(' · '), code: o.code, sup: o.supplier }));
+  add('epson', 'Epson papers & media', I.epsonPapers, o=>({ label: o.name, sub: o.size, code: '', sup: o.supplier }));
+  add('vinyl', 'Vinyl & media', I.vinyl, o=>({ label: o.name, sub: '', code: o.code, sup: o.supplier }));
+  add('subs', 'Substrates', I.substrates, o=>({ label: o.name, sub: o.size, code: '', sup: o.supplier }));
+  add('coils', 'Coils & binding', I.coils, o=>({ label: [o.size, o.color].filter(Boolean).join(' '), sub: '', code: o.code, sup: '' }));
+  add('env', 'Envelopes', I.envelopes, o=>({ label: o.name, sub: [o.size, o.fits].filter(Boolean).join(' · '), code: o.code, sup: '' }));
+  add('papers', 'Paper stocks', I.papers, o=>({ label: paperLabel(o), sub: '', code: '', sup: o.supplier }));
+  add('toner', 'Print / toner types', I.toner, o=>({ label: o.name, sub: '', code: '', sup: '' }));
+  add('other', 'Other inventory & supplies', I.other, o=>({ label: o.name, sub: o.unit, code: '', sup: o.supplier }));
+  const seen = {};
+  S.forEach(sec=>sec.rows.forEach(r=>{
+    r.sec = sec.id; r.label = String(r.label || '').trim() || '(no name)'; r.sub = String(r.sub || ''); r.code = String(r.code || ''); r.sup = String(r.sup || '');
+    const k = sec.id + '|' + r.label + '|' + r.code + '|' + r.sup;
+    seen[k] = (seen[k] || 0) + 1;
+    r.key = seen[k] > 1 ? k + '#' + seen[k] : k;
+  }));
+  return S;
+}
+function ycRowHtml(r, it){
+  const done = ycHas(it.qty);
+  return '<tr class="' + (done ? 'yc-done' : '') + '" data-k="' + ycH(r.key) + '" data-done="' + (done ? 1 : 0) + '">' +
+    '<td class="yc-item"><b>' + ycH(r.label) + '</b>' + (r.sub ? '<div class="yc-sub">' + ycH(r.sub) + '</div>' : '') + '</td>' +
+    '<td class="yc-sub">' + ycH(r.code) + '</td><td class="yc-sub yc-sup">' + ycH(r.sup) + '</td>' +
+    '<td class="yc-qty"><input type="number" inputmode="decimal" step="any" min="0" value="' + ycH(it.qty) + '" aria-label="Quantity counted: ' + ycH(r.label) + '" oninput="ycSet(this,\'qty\')"></td>' +
+    '<td class="yc-nt"><input type="text" value="' + ycH(it.note) + '" placeholder="note" aria-label="Note: ' + ycH(r.label) + '" oninput="ycSet(this,\'note\')"></td></tr>';
+}
+function ycHead(){ return '<thead><tr><th>Item</th><th>Code</th><th class="yc-sup">Supplier</th><th>Counted</th><th>Note</th></tr></thead>'; }
+function ycRender(){
+  const el = document.getElementById('yc-page'); if(!el || !yc) return;
+  const secs = ycSections(); ycDefs = {};
+  secs.forEach(sec=>sec.rows.forEach(r=>{ ycDefs[r.key] = r; }));
+  const keep = {}, f = (document.getElementById('yc-filter') || {}).value || 'all';
+  let h = '<div class="yc-top"><h1>📋 Year-end inventory count</h1>' +
+    '<button class="btn-light no-print" onclick="ycClose()">← Back to inventory</button>' +
+    '<button class="btn-dark no-print" onclick="window.print()">🖨 Print / Save as PDF</button>' +
+    '<button class="btn-light no-print" onclick="ycCsv()">⬇ Download CSV</button>' +
+    '<button class="btn-light no-print" id="yc-clear" style="color:#dc2626;border-color:#fca5a5" onclick="ycClear()">Clear count</button></div>' +
+    '<div class="yc-meta">' +
+      '<label>Counted on<input type="date" id="yc-date" value="' + ycH(yc.date) + '" oninput="yc.date=this.value;ycSave()"></label>' +
+      '<label>Counted by<input type="text" id="yc-by" value="' + ycH(yc.by) + '" placeholder="name" oninput="yc.by=this.value;ycSave()"></label>' +
+      '<label class="no-print">Show<select id="yc-filter" onchange="ycApply()"><option value="all">Everything</option><option value="todo">Not counted yet</option><option value="done">Counted only</option></select></label>' +
+      '<span class="yc-progress" id="yc-progress"></span><span id="yc-status" class="no-print" style="font-size:12px;font-weight:600"></span></div>' +
+    '<p class="yc-note no-print">This page only reads your inventory list; it never changes it. Type what you counted: a blank box means not counted yet, 0 means none left. It saves on this device as you type. Print / Save as PDF prints what is showing, so pick <b>Counted only</b> to print just the counted items.</p>' +
+    '<div id="yc-body">';
+  secs.forEach(sec=>{
+    if(!sec.rows.length) return;
+    h += '<div class="yc-sec"><h3>' + ycH(sec.title) + '</h3><table class="yc-table">' + ycHead() + '<tbody>' +
+      sec.rows.map(r=>{ keep[r.key] = 1; return ycRowHtml(r, yc.items[r.key] || {}); }).join('') + '</tbody></table></div>';
+  });
+  const gone = Object.keys(yc.items).filter(k=>!keep[k]);
+  if(gone.length){
+    h += '<div class="yc-sec"><h3>No longer on the inventory list <span class="yc-sub">(renamed or removed after it was counted)</span></h3><table class="yc-table">' + ycHead() + '<tbody>' +
+      gone.map(k=>{ const it = yc.items[k]; ycDefs[k] = it; return ycRowHtml(Object.assign({ key: k }, it), it).replace('</tr>', '<td class="no-print"><button class="yc-del" title="Remove this line" onclick="ycDrop(this)">✕</button></td></tr>'); }).join('') + '</tbody></table></div>';
+  }
+  h += '<div class="yc-sec" id="yc-extra-sec"><h3>Counted, but not on the inventory list</h3><table class="yc-table"><thead><tr><th>Item</th><th>Counted</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>' +
+    yc.extra.map((x, i)=>'<tr data-x="' + i + '"><td class="yc-nm"><input type="text" value="' + ycH(x.name) + '" placeholder="what is it?" oninput="ycSetX(this,\'name\')"></td>' +
+      '<td class="yc-qty"><input type="number" inputmode="decimal" step="any" min="0" value="' + ycH(x.qty) + '" oninput="ycSetX(this,\'qty\')"></td>' +
+      '<td class="yc-nt"><input type="text" value="' + ycH(x.note) + '" placeholder="note" oninput="ycSetX(this,\'note\')"></td>' +
+      '<td class="no-print"><button class="yc-del" title="Remove this line" onclick="ycDropX(' + i + ')">✕</button></td></tr>').join('') +
+    '</tbody></table><button class="btn-light no-print" style="margin-top:8px" onclick="ycAddX()">+ Add a line</button></div></div>';
+  el.innerHTML = h;
+  const sel = document.getElementById('yc-filter'); if(sel) sel.value = f;
+  ycApply();
+}
+// show / hide rows for the "Show" box, hide sections with nothing to show, update the counter
+function ycApply(){
+  const body = document.getElementById('yc-body'); if(!body) return;
+  const f = document.getElementById('yc-filter').value;
+  body.className = f === 'todo' ? 'yc-only-todo' : f === 'done' ? 'yc-only-done' : '';
+  body.querySelectorAll('.yc-sec').forEach(sec=>{
+    if(sec.id === 'yc-extra-sec'){ sec.classList.toggle('yc-empty-sec', f === 'todo' || (f === 'done' && !yc.extra.some(x=>ycHas(x.qty) || ycHas(x.name)))); return; }
+    const rows = sec.querySelectorAll('tbody tr'); let shown = 0;
+    rows.forEach(tr=>{ const d = tr.getAttribute('data-done'); if(f === 'all' || (f === 'todo' && d === '0') || (f === 'done' && d === '1')) shown++; });
+    sec.classList.toggle('yc-empty-sec', shown === 0);
+  });
+  ycProgress();
+}
+function ycProgress(){
+  const rows = document.querySelectorAll('#yc-body tr[data-k]'); let n = 0;
+  rows.forEach(tr=>{ if(tr.getAttribute('data-done') === '1') n++; });
+  const extra = yc.extra.filter(x=>ycHas(x.qty)).length;
+  const p = document.getElementById('yc-progress'); if(p) p.textContent = n + ' of ' + rows.length + ' counted' + (extra ? ' + ' + extra + ' extra' : '');
+  const t = (yc.date || ycToday()).slice(0, 4); document.title = 'Coba Studios - Year-end count ' + t;
+}
+function ycSet(el, field){
+  if(!yc) return;
+  const tr = el.closest('tr'), k = tr.getAttribute('data-k'), def = ycDefs[k] || yc.items[k]; if(!def) return;
+  const it = yc.items[k] || (yc.items[k] = { sec: def.sec, label: def.label, sub: def.sub, code: def.code, sup: def.sup, qty: '', note: '' });
+  it[field] = el.value;
+  if(field === 'qty' && ycHas(el.value) && !yc.date){ yc.date = ycToday(); const d = document.getElementById('yc-date'); if(d) d.value = yc.date; }
+  const done = ycHas(it.qty);
+  tr.setAttribute('data-done', done ? '1' : '0'); tr.classList.toggle('yc-done', done);
+  if(!done && !ycHas(it.note)) delete yc.items[k];
+  ycSave(); ycProgress();
+}
+function ycDrop(btn){ const k = btn.closest('tr').getAttribute('data-k'); delete yc.items[k]; ycSave(); ycRender(); }
+function ycSetX(el, field){ const i = +el.closest('tr').getAttribute('data-x'); if(!yc.extra[i]) return; yc.extra[i][field] = el.value; if(field === 'qty' && ycHas(el.value) && !yc.date){ yc.date = ycToday(); const d = document.getElementById('yc-date'); if(d) d.value = yc.date; } ycSave(); ycProgress(); }
+function ycAddX(){ yc.extra.push({ name: '', qty: '', note: '' }); ycSave(); ycRender(); const l = document.querySelectorAll('#yc-extra-sec .yc-nm input'); if(l.length) l[l.length - 1].focus(); }
+function ycDropX(i){ yc.extra.splice(i, 1); ycSave(); ycRender(); }
+// two clicks to erase: the app's confirm box lives in the part of the page this one hides
+function ycClear(){
+  const b = document.getElementById('yc-clear'); if(!b) return;
+  if(!ycArmed){
+    ycArmed = setTimeout(()=>{ ycArmed = 0; if(b) b.textContent = 'Clear count'; }, 5000);
+    b.textContent = 'Click again to erase the whole count'; return;
+  }
+  clearTimeout(ycArmed); ycArmed = 0;
+  yc = ycBlank(); ycSave(); ycRender();
+}
+function ycCsv(){
+  const rows = [['Section', 'Item', 'Details', 'Code', 'Supplier', 'Counted', 'Note']], seen = {};
+  ycSections().forEach(sec=>sec.rows.forEach(r=>{ seen[r.key] = 1; const it = yc.items[r.key] || {}; rows.push([sec.title, r.label, r.sub, r.code, r.sup, it.qty, it.note]); }));
+  Object.keys(yc.items).forEach(k=>{ if(!seen[k]){ const it = yc.items[k]; rows.push(['No longer on the inventory list', it.label, it.sub, it.code, it.sup, it.qty, it.note]); } });
+  yc.extra.forEach(x=>rows.push(['Not on the inventory list', x.name, '', '', '', x.qty, x.note]));
+  const q = v=>'"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const blob = new Blob(['﻿' + rows.map(r=>r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Year-end count ' + (yc.date || ycToday()) + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function ycOpen(){
+  yc = ycLoad(); ycScroll = window.scrollY || 0; ycOldTitle = document.title;
+  ycRender(); document.body.classList.add('yc-open'); window.scrollTo(0, 0);
+}
+function ycClose(){
+  if(ycArmed){ clearTimeout(ycArmed); ycArmed = 0; }
+  document.body.classList.remove('yc-open'); document.title = ycOldTitle || document.title; yc = null; window.scrollTo(0, ycScroll);
+}
 function esc(s){ return String(s).replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
 
 /* ── REBUILD DROPDOWNS FROM INVENTORY ── */
