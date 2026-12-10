@@ -43,7 +43,10 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL: ' + m); 
   const texts = page => page.$$eval('#rem-list .rem-item .rem-text', els => els.map(e => e.textContent));
 
   // ---------- desktop ----------
-  let { ctx, page } = await open({ width: 1280, height: 900 }, items);
+  // v66 (Dec 10 2026): 1300 tall, not 900: since v65 the box starts lower, so at 900 the last name's grip sat below
+  // the window (y 935) and the mouse could not grab it. The first drag below also measures the real row heights
+  // (v63 / v65 buttons make some names wrap to 2 lines, so rows are not all the same height).
+  let { ctx, page } = await open({ width: 1280, height: 1300 }, items);
   let t0 = await texts(page);
   ok(t0.join('|') === 'Old Town Pub menus|Smith wedding signs|Merrickville Cookies|Brockville Rotary flyers|Kelly Signs|Riverfront Dental - banner', 'starts oldest first: ' + t0.join(', '));
   const colours = await page.$$eval('#rem-list .rem-date', els => els.map(e => getComputedStyle(e).backgroundColor + ' ' + e.textContent));
@@ -61,7 +64,9 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL: ' + m); 
     return g;
   }
   const h = await page.$eval('#rem-list .rem-item', el => el.offsetHeight + 6);
-  await drag(0, h * 2.2, 12);
+  // 2 names down = the first grip's middle to the third grip's middle, plus a little so it is past that name's middle
+  const gripYs = await page.$$eval('#rem-list .rem-grip', els => els.map(e => { const b = e.getBoundingClientRect(); return b.y + b.height / 2; }));
+  await drag(0, (gripYs[2] - gripYs[0]) + 10, 12);
   ok(await page.$eval('body', b => b.classList.contains('rem-drag-on')), 'dragging: page in drag mode');
   const mid = await texts(page);
   ok(mid[2] === 'Old Town Pub menus', 'the others make room while dragging: ' + mid.join(', '));
