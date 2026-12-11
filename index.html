@@ -4952,7 +4952,7 @@ const DEFAULT_VINYL = [
 ];
 
 const DEFAULT_SUBSTRATES = [
-  {name:"3mm Aluminum",          cost:2.03, size:"4x8ft", supplier:"Spicers", notes:"$55/sheet  - 32sqft  - lynne.sauve@spicers.ca"},
+  {name:"3mm Aluminum",          cost:2.42, size:"4x8ft", supplier:"Spicers", notes:"$65.73/sheet  - 32sqft  - calc: $65.73/32sqft x1.18  - Rite-Media ACP RMACP002 3mm, invoice Dec 2026 (was $55/sheet)  - lynne.sauve@spicers.ca"},
   {name:"6mm Aluminum",          cost:5.57, size:"4x8ft", supplier:"Spicers", notes:"$151/sheet  - 32sqft"},
   {name:"4mm Coroplast",         cost:0.52, size:"4x8ft", supplier:"Spicers", notes:"$350/box of 25  - $14/sheet  - 32sqft"},
   {name:"10mm Coroplast",        cost:1.84, size:"4x8ft", supplier:"Spicers", notes:"$50/sheet  - 32sqft"},
@@ -4971,7 +4971,7 @@ const PAPER_SEED = [
   P("2-part NCR (11.5x17)",null,'',"NCR 2-part","11.5x17",0.21),
   P("2-part NCR (11x17)",null,'',"NCR 2-part","11x17",0.21),
   P("3-Part NCR+Perf (11.5x17)",null,'',"NCR 3-part + Perf","11.5x17",0.25),
-  P("Padding board 12x18",null,'',"Padding Board","12x18",0.25),
+  P("Padding board 12x18",null,'',"Padding Board","12x18",0.36435),   // v67: Spicer PADB02518, Padding Board 25PT 12x18, 200 sheets a bundle, $72.87 / bundle (invoice Dec 2026; was $0.25)
   P("Padding board 13x19",null,'',"Padding Board","13x19",0.53),
   P('8.5x11 12up 2.5" circles',null,'',"Circle Labels 2.5in 12-up","8.5x11",0.35),
   P("Double A Everyday 20# 11x17",20,'#',"Double A Everyday","11x17",0.02117),   // v38: Spicer DOUAE001, premium hi-bright white FSC, $21.17 / 1000 (2,500 / case)
@@ -4980,8 +4980,9 @@ const PAPER_SEED = [
   P("Husky Digital Opaque 24# 11x17",24,'#',"Husky Digital Opaque Smooth","11x17",0.05409),   // v37: Spicer HUS2362, 60# text = 24# bond, $54.09 / 1000 sheets
   P("Sustana 28#",28,'#',"Sustana","12x18",0.07,['size']),
   P("Hammermill Premium Color Copy 28# 12x18",28,'#',"Hammermill Premium Color Copy","12x18",0.10153),   // v55: Spicer COLCDDIPHO3234FSC, Ham Premium Color Copy 28# 12x18, 32.34M, photo white, 100 bright, FSC, $101.53 / 1000 sheets
-  P("Hammermill 32#",32,'#',"Hammermill","12x18",0.11,['size']),
+  P("Hammermill 32#",32,'#',"Hammermill","12x18",0.11604),   // v67: Spicer COLCDDIPHO3696FSC, Ham Premium Color Copy 32# 12x18, 36.96M, photo white, 100 bright, FSC, $116.04 / 1000 sheets, 1,500 a case (invoice Dec 2026; was $0.11, size now confirmed)
   P("Pacesetter 60# adhesive 13x19",60,'#',"Pacesetter Adhesive","13x19",0.83),
+  P("Pacesetter 60# adhesive 12x18",60,'#',"Pacesetter Adhesive","12x18",0.7088),   // v67: Spicer PAC401218500, Pacesetter Dig Mat 60# 12x18 white, permanent adhesive, $70.88 / 100 sheets (packs of 100; invoices Dec 2026)
   P("Springhill cream 11x17 bristol 67#",67,'#',"Springhill Cream Bristol","11x17",0.06),
   P('70# Gloss Text (Creator) 24x36"',70,'#',"Creator Gloss Text","24x36",0.08),
   P("80# gloss (Creator)",80,'#',"Creator Gloss","12x18",0.09,['size']),
@@ -5005,13 +5006,16 @@ const PAPER_SEED = [
   P("Cougar Digital Color Copy 130# cover 12x18",130,'#',"Cougar Digital Color Copy Cover","12x18",0.48253),   // v51: Spicer COUDCCDIC1081312FSC, Cougar Dig Color Copy Cov 130# 18x12, 108.13M, white FSC, $482.53 / 1000 sheets (by the case)
   P("Cougar Digital Color Copy 130# cover 13x19",130,'#',"Cougar Digital Color Copy Cover","13x19",0.55112),   // v51: Spicer COUDCCDIC123513FSC, Cougar Dig Color Copy Cov 130# 19x13, 123.5M, white FSC, $551.12 / 1000 sheets (by the case)
   P("13x19 11pt Gloss Cover Invercote",11,'pt',"Invercote Gloss Cover","13x19",0.45),
+  P("Invercote Creato C2S 13.6pt 13x19",13.6,'pt',"Invercote Creato C2S Cover","13x19",0.22031),   // v67: Spicer INVC060, Invercote Creato C2S 184# 19x13, 105M, white FSC, $220.31 / 1000 sheets (300 a case; invoice Dec 2026)
   P("12pt CS1 12x18",12,'pt',"CS1","12x18",0.15),
   P("Tango 14pt CS1 (12x18)",14,'pt',"Tango CS1","12x18",0.18),
   P("Tango 14pt CS2 Cover (13x19)",14,'pt',"Tango CS2 Cover","13x19",0.24),
+  P("Tango 16pt C1S Cover 13x19",16,'pt',"Tango C1S Cover","13x19",0.21052),   // v67: Spicer TAN1S440, Tango Dig C1S Cov 16PT 178# 19x13, 102M, white FSC, $210.52 / 1000 sheets (400 a case; the highest of three invoice prices: $210.52, $207.85, $207.85)
   P("Zodia OGT Synthetic 13x19 White 4.2mil (4-up from 28x40)",4.2,'mil',"Zodia OGT Synthetic White (4-up from 28x40)","13x19",0.50,[],'Spicers'),
   P("TEAR RESISTANT 12x18 5 mil",5,'mil',"Tear Resistant","12x18",0.71),
   P("TEAR RESISTANT 12x18 8 mil",8,'mil',"Tear Resistant","12x18",1.05),
   P("TEAR RESISTANT 12x18 10 mil",10,'mil',"Tear Resistant","12x18",1.36),
+  P("MGX Xquisite DT Synthetic 12x18 White 10mil",10,'mil',"MGX Xquisite DT Synthetic White","12x18",2.42265),   // v67: Spicer XQUS011, MGX Xquisite DT Synthetic Paper 12x18 white 10 mil, $2,422.65 / 1000 sheets (packs of 100 = $242.27; invoice Dec 2026)
 ];
 function paperArea(sz){ const m=String(sz||'').match(/([\d.]+)\s*x\s*([\d.]+)/i); return m?parseFloat(m[1])*parseFloat(m[2]):1e9; }
 function paperCmpWeight(a,b){
@@ -5082,6 +5086,7 @@ const DEFAULT_OTHER = [
   {name:"4-3/8x5-3/4 White Envelope A2WW",      cost:0.06,  unit:"per unit",            supplier:"Spicers",       notes:"Product code: A2WW  - SKU: GENEA2WSF  - gospicers.ca"},
   {name:"Staples / binding",                     cost:0.25,  unit:"per booklet",         supplier:"",              notes:""},
   {name:"Laminating pouch",                      cost:0.50,  unit:"per sheet",           supplier:"",              notes:""},
+  {name:"Corrugated box 32C 13x11x5",         cost:2.15,  unit:"per box",             supplier:"Spicers",       notes:"Spicers 1855058 - bundle of 25 = $53.72 (invoice Dec 2026)", code:"1855058"},
   {name:"Ceramic coaster tile 4x4 (cork back)",  cost:1.33,  unit:"per tile",            supplier:"Amazon (GNIEMCKIN)", notes:"60 for $79.79 (Nov 2026): 4 in square, white, unglazed, cork pads included. New UV coaster rows start at this price", code:"coaster-tile"},
 ];
 // v52: the coaster blank. New rows in UV Printing > Coasters start with its price in Tile $ ea (ucTileCost). Found by
@@ -5147,6 +5152,24 @@ function invLoad(){
       invAddPaperOnce('cougar-130c-13x19-v51', p=>/cougar/i.test(p.brand||'') && +p.weight===130 && /^13\s*x\s*19$/i.test(p.size||''));
       // v55: Hammermill Premium Color Copy 28# 12x18; matched by weight and size so the Hammermill 32# and the covers don't block it
       invAddPaperOnce('hammermill-pcc28-12x18-v55', p=>/hammermill/i.test(p.brand||'') && +p.weight===28 && /^12\s*x\s*18$/i.test(p.size||''));
+      // v67 (Dec 11 2026, Spicers invoices). New papers are matched by brand + weight + size so none blocks another (the Pacesetter
+      // 13x19, the Invercote 11pt and the Tango 14pt are different stocks). Prices that went UP are raised once; a price Chris
+      // already set higher, or a paper he removed, is left alone.
+      invAddPaperOnce('tango-16c1s-13x19-v67', p=>/tango/i.test(p.brand||'') && +p.weight===16 && /^13\s*x\s*19$/i.test(p.size||''));
+      invAddPaperOnce('invercote-creato-13x19-v67', p=>/invercote/i.test(p.brand||'') && +p.weight===13.6 && /^13\s*x\s*19$/i.test(p.size||''));
+      invAddPaperOnce('mgx-xquisite-12x18-v67', p=>/mgx|xquisite/i.test(p.brand||'') && /^12\s*x\s*18$/i.test(p.size||''));
+      invAddPaperOnce('pacesetter-60-12x18-v67', p=>/pacesetter/i.test(p.brand||'') && +p.weight===60 && /^12\s*x\s*18$/i.test(p.size||''));
+      invUpdatePaperOnce('hammermill-32-cost-v67', ps=>ps.filter(p=>p.brand==='Hammermill' && +p.weight===32 && /^12\s*x\s*18$/i.test(p.size||'')), p=>{
+        if((+p.cost||0) < 0.11604) p.cost = 0.11604;
+        p.unsure = (p.unsure||[]).filter(u=>u!=='size');   // the invoice confirms 12x18
+      }, null);
+      invUpdatePaperOnce('padding-board-12x18-cost-v67', ps=>ps.filter(p=>p.brand==='Padding Board' && /^12\s*x\s*18$/i.test(p.size||'')), p=>{
+        if((+p.cost||0) < 0.36435) p.cost = 0.36435;
+      }, null);
+      invAddOnce('corrugated-box-v67', 'other', ['1855058']);
+      invUpdateOnce('alum-3mm-cost-v67', 'substrates', is=>is.filter(s=>s.name==='3mm Aluminum'), s=>{
+        if((+s.cost||0) < 2.42){ s.cost = 2.42; s.notes = (s.notes ? s.notes + '  - ' : '') + 'Dec 2026: $65.73/sheet, Rite-Media ACP RMACP002 3mm'; }
+      });
     }
     else { invSetDefaults(); }
   } catch(e){ invSetDefaults(); }
@@ -5157,7 +5180,7 @@ function invLoad(){
 function invAddOnce(tag, list, codes){
   if(!Array.isArray(inventory.added)) inventory.added = [];
   if(inventory.added.indexOf(tag)>=0) return;
-  const defs = {vinyl:DEFAULT_VINYL, substrates:DEFAULT_SUBSTRATES}[list];
+  const defs = {vinyl:DEFAULT_VINYL, substrates:DEFAULT_SUBSTRATES, other:DEFAULT_OTHER}[list];
   if(!Array.isArray(inventory[list])) inventory[list] = [];
   codes.forEach(code=>{
     const k = defs.findIndex(d=>d.code===code); if(k<0) return;
@@ -5195,9 +5218,19 @@ function invUpdatePaperOnce(tag, pick, apply, match){
   inventory.added.push(tag);
   invSave();
 }
+// v67: a one-time change to items in a vinyl / substrates / other list already saved (a new invoice price). pick(items)
+// returns the items to change and apply(item) changes each one. Nothing is added when pick finds none, so an item Chris
+// removed stays removed. Once per device (tag in inventory.added), so a price he edits afterwards is never overwritten.
+function invUpdateOnce(tag, list, pick, apply){
+  if(!Array.isArray(inventory.added)) inventory.added = [];
+  if(inventory.added.indexOf(tag)>=0) return;
+  if(Array.isArray(inventory[list])) pick(inventory[list]).forEach(apply);
+  inventory.added.push(tag);
+  invSave();
+}
 function invSetDefaults(){
   inventory = {
-    added:        ['nekoosa-v32', 'husky-11x17-v37', 'doublea-11x17-v38', 'rolland-26x40-v38', 'rolland-13x19-v38', 'finesse-12x18-v40', 'finesse-upm-v41', 'finesse-80-12x18-v41', 'cougar-130c-12x18-v51', 'cougar-130c-13x19-v51', 'coaster-tile-v52', 'hammermill-pcc28-12x18-v55'],
+    added:        ['nekoosa-v32', 'husky-11x17-v37', 'doublea-11x17-v38', 'rolland-26x40-v38', 'rolland-13x19-v38', 'finesse-12x18-v40', 'finesse-upm-v41', 'finesse-80-12x18-v41', 'cougar-130c-12x18-v51', 'cougar-130c-13x19-v51', 'coaster-tile-v52', 'hammermill-pcc28-12x18-v55', 'tango-16c1s-13x19-v67', 'invercote-creato-13x19-v67', 'mgx-xquisite-12x18-v67', 'pacesetter-60-12x18-v67', 'hammermill-32-cost-v67', 'padding-board-12x18-cost-v67', 'corrugated-box-v67', 'alum-3mm-cost-v67'],
     inks:         JSON.parse(JSON.stringify(DEFAULT_INKS)),
     epsonPapers:  JSON.parse(JSON.stringify(DEFAULT_EPSON_PAPERS)),
     coils:        JSON.parse(JSON.stringify(DEFAULT_COILS)),

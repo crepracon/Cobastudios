@@ -780,7 +780,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   const oldInv = JSON.stringify({
     papers: [
       { name: 'Mohawk 18x12 100# eggshell', cost: 0.95, supplier: 'Spicer' },
-      { name: 'Hammermill 32#', cost: 0.11, supplier: 'Spicer' },
+      { name: 'Sustana 24#', cost: 0.05, supplier: 'Spicer' },   // v67: was Hammermill 32#, whose size the Dec 2026 invoice confirmed, so it no longer carries the ? flag
       { name: 'My Special 80# Cover 11x17', cost: 0.33, supplier: 'Spicers' }
     ],
     toner: [{ name: 'Colour click', cost: 0.06 }]
@@ -792,7 +792,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   ok(moh && moh.weight === 100 && moh.unit === '#' && moh.size === '12x18' && moh.cost === 0.95, 'known paper keeps its edited cost in the new layout');
   const my = papers.find(p => /My Special/.test(p.brand || ''));
   ok(my && my.weight === 80 && my.unit === '#' && my.size === '11x17' && my.cost === 0.33, 'custom paper parsed into brand / weight / size');
-  const ham = papers.find(p => /Hammermill/.test(p.brand || '') && p.weight === 32);
+  const ham = papers.find(p => /Sustana/.test(p.brand || '') && p.weight === 24);
   ok(ham && (ham.unsure || []).indexOf('size') >= 0, 'unknown size flagged with ?');
   ok(papers.filter(p => /Zodia/.test(p.brand || '')).length === 1, 'Zodia added once');
   ok(papers.every(p => p.name === undefined && typeof p.brand === 'string'), 'no old name-only entries left');
@@ -967,6 +967,51 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   inv55.papers = inv55.papers.filter(p => !isHam(p));
   const H2 = openWin({ inventory: JSON.stringify(inv55) }); await sleep(40);
   ok(H2.w.eval('inventory.papers').filter(isHam).length === 0, 'v55: a removed Hammermill 28# stays removed');
+
+  // ---------- v67: Spicers invoices Dec 11 2026: four new papers, two paper prices up, a box, 3mm aluminum up ----------
+  const pf67 = F.w.eval('inventory.papers'), af67 = F.w.eval('inventory.added');
+  const fp67 = (ps, re, w, sz) => ps.filter(p => re.test(p.brand || '') && (w === null || +p.weight === w) && p.size === sz);
+  const tangoP = fp67(pf67, /tango/i, 16, '13x19'), invcP = fp67(pf67, /invercote/i, 13.6, '13x19'), mgxP = fp67(pf67, /mgx/i, null, '12x18'), pacP = fp67(pf67, /pacesetter/i, 60, '12x18');
+  ok(tangoP.length === 1 && tangoP[0].cost === 0.21052 && tangoP[0].unit === 'pt', 'v67 fresh: Tango C1S 16pt 13x19 at $210.52 / 1000');
+  ok(invcP.length === 1 && invcP[0].cost === 0.22031 && invcP[0].unit === 'pt', 'v67 fresh: Invercote Creato 13.6pt 13x19 at $220.31 / 1000');
+  ok(mgxP.length === 1 && mgxP[0].cost === 2.42265 && mgxP[0].unit === 'mil' && +mgxP[0].weight === 10, 'v67 fresh: MGX Xquisite synthetic 10 mil 12x18 at $2,422.65 / 1000');
+  ok(pacP.length === 1 && pacP[0].cost === 0.7088 && fp67(pf67, /pacesetter/i, 60, '13x19').length === 1 && fp67(pf67, /pacesetter/i, 60, '13x19')[0].cost === 0.83, 'v67 fresh: Pacesetter 60# 12x18 at $70.88 / 100, the 13x19 untouched');
+  const h32 = fp67(pf67, /^hammermill$/i, 32, '12x18'), pb12 = fp67(pf67, /padding/i, null, '12x18'), pb13 = fp67(pf67, /padding/i, null, '13x19');
+  ok(h32.length === 1 && h32[0].cost === 0.11604 && (h32[0].unsure || []).length === 0, 'v67 fresh: Hammermill 32# at $116.04 / 1000, size confirmed');
+  ok(pb12.length === 1 && pb12[0].cost === 0.36435 && pb13.length === 1 && pb13[0].cost === 0.53, 'v67 fresh: Padding Board 12x18 at $72.87 / 200, the 13x19 untouched');
+  const box67 = F.w.eval('inventory.other').filter(o => o.code === '1855058'), sub67 = F.w.eval('inventory.substrates');
+  ok(box67.length === 1 && box67[0].cost === 2.15 && sub67.find(x => x.name === '3mm Aluminum').cost === 2.42 && sub67.find(x => x.name === '6mm Aluminum').cost === 5.57, 'v67 fresh: Corrugated box $2.15, 3mm aluminum $2.42, 6mm aluminum untouched');
+  ok(['tango-16c1s-13x19-v67', 'invercote-creato-13x19-v67', 'mgx-xquisite-12x18-v67', 'pacesetter-60-12x18-v67', 'hammermill-32-cost-v67', 'padding-board-12x18-cost-v67', 'corrugated-box-v67', 'alum-3mm-cost-v67'].every(t => af67.indexOf(t) >= 0), 'v67 fresh: all eight tags set');
+  // an inventory saved by v66: none of it, old prices
+  const v66 = JSON.parse(F.w.eval('JSON.stringify(inventory)'));
+  v66.added = v66.added.filter(t => !/-v67$/.test(t));
+  v66.papers = v66.papers.filter(p => !(/tango/i.test(p.brand) && +p.weight === 16) && !(/invercote/i.test(p.brand) && +p.weight === 13.6) && !/mgx/i.test(p.brand) && !(/pacesetter/i.test(p.brand) && p.size === '12x18'));
+  const vh = v66.papers.find(p => p.brand === 'Hammermill' && +p.weight === 32); vh.cost = 0.11; vh.unsure = ['size'];
+  v66.papers.find(p => /padding/i.test(p.brand) && p.size === '12x18').cost = 0.25;
+  v66.other = v66.other.filter(o => o.code !== '1855058');
+  const v3 = v66.substrates.find(x => x.name === '3mm Aluminum'); v3.cost = 2.03; v3.notes = '$55/sheet  - 32sqft';
+  const nPap = v66.papers.length;
+  const Z1 = openWin({ inventory: JSON.stringify(v66) }); await sleep(40);
+  const zp = Z1.w.eval('inventory.papers'), zs = Z1.w.eval('inventory.substrates'), zo = Z1.w.eval('inventory.other');
+  ok(zp.length === nPap + 4 && fp67(zp, /tango/i, 16, '13x19').length === 1 && fp67(zp, /invercote/i, 13.6, '13x19').length === 1 && fp67(zp, /mgx/i, null, '12x18').length === 1 && fp67(zp, /pacesetter/i, 60, '12x18').length === 1, 'v67: a v66 inventory gets the four new papers once');
+  ok(fp67(zp, /^hammermill$/i, 32, '12x18')[0].cost === 0.11604 && (fp67(zp, /^hammermill$/i, 32, '12x18')[0].unsure || []).length === 0 && fp67(zp, /padding/i, null, '12x18')[0].cost === 0.36435, 'v67: Hammermill 32# and Padding Board 12x18 raised once');
+  ok(zo.filter(o => o.code === '1855058').length === 1 && zs.find(x => x.name === '3mm Aluminum').cost === 2.42 && /Rite-Media/.test(zs.find(x => x.name === '3mm Aluminum').notes) && /\$55\/sheet/.test(zs.find(x => x.name === '3mm Aluminum').notes), 'v67: the box is added and the 3mm aluminum raised, its old note kept');
+  ok(Array.from(Z1.$('pp-s0').options).some(o => o.textContent === '10 mil MGX Xquisite DT Synthetic White 12x18') && Array.from(Z1.$('r-sgn-sub').options).some(o => /^3mm Aluminum \(\$2\.42\/sqft\)$/.test(o.textContent)), 'v67: in the Paper and Signage dropdowns');
+  // a price Chris set higher stays (v66-style inventory without the tags); items he removed stay removed (tags kept); a second load changes nothing
+  const inv67 = JSON.parse(Z1.w.localStorage.getItem('coba-inventory-v2'));
+  const inv67b = JSON.parse(JSON.stringify(inv67));
+  inv67.added = inv67.added.filter(t => !/-v67$/.test(t));
+  fp67(inv67.papers, /^hammermill$/i, 32, '12x18')[0].cost = 0.13;
+  inv67.substrates.find(x => x.name === '3mm Aluminum').cost = 3.1;
+  const Z2 = openWin({ inventory: JSON.stringify(inv67) }); await sleep(40);
+  ok(fp67(Z2.w.eval('inventory.papers'), /^hammermill$/i, 32, '12x18')[0].cost === 0.13 && Z2.w.eval('inventory.substrates').find(x => x.name === '3mm Aluminum').cost === 3.1, 'v67: a higher price Chris set is kept');
+  inv67b.papers = inv67b.papers.filter(p => !(/tango/i.test(p.brand) && +p.weight === 16));
+  inv67b.other = inv67b.other.filter(o => o.code !== '1855058');
+  const Z4 = openWin({ inventory: JSON.stringify(inv67b) }); await sleep(40);
+  ok(fp67(Z4.w.eval('inventory.papers'), /tango/i, 16, '13x19').length === 0 && Z4.w.eval('inventory.other').filter(o => o.code === '1855058').length === 0, 'v67: a removed Tango 16pt and a removed box stay removed');
+  const Z3 = openWin({ inventory: JSON.stringify(JSON.parse(Z1.w.localStorage.getItem('coba-inventory-v2'))) }); await sleep(40);
+  ok(Z3.w.eval('inventory.papers').length === Z1.w.eval('inventory.papers').length && Z3.w.eval('inventory.added').filter(t => t === 'corrugated-box-v67').length === 1, 'v67: loading again changes nothing');
+  [Z1, Z2, Z3, Z4].forEach((w, i) => ok(w.errs.length === 0, 'v67 window ' + i + ' page errors: ' + w.errs.slice(0, 3).join(' | ')));
 
   // ---------- v60: Notes box on the Jobs tab (between the jobs list and To-Do; synced) ----------
   const NL = '\n';
