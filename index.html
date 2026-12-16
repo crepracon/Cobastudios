@@ -4995,6 +4995,7 @@ const PAPER_SEED = [
   P("23x35 Lynx Sheets",24,'#',"Lynx","23x35",0.16,['weight']),
   P("23x35 Lynx Sheets",28,'#',"Lynx","23x35",0.16,['weight']),
   P("Cougar 100# text 12x18",100,'#',"Cougar Text","12x18",0.16),
+  P("Cougar Smooth Text 80# 19x25",80,'#',"Cougar Smooth Text","19x25",0.0963),   // v68: Spicer COUO80FSC, Cougar Smooth Tex 80# 19x25, 80M, white FSC, MFG# 2866, $192.60 / 1000 sheets (Dec 2026 invoice, 4,000 sheets). Cut in half in the shop: 2 sheets for every 1 bought, so the cost is $192.60 / 1000 / 2 = $0.0963 per cut sheet
   P("100# gloss text (Creator)",100,'#',"Creator Gloss Text","12x18",0.12,['size']),
   P("Hammermill 100# cover 13x19",100,'#',"Hammermill Cover","13x19",0.28),
   P("Mohawk 18x12 100# eggshell",100,'#',"Mohawk Eggshell","12x18",0.90),
@@ -5159,6 +5160,8 @@ function invLoad(){
       invAddPaperOnce('invercote-creato-13x19-v67', p=>/invercote/i.test(p.brand||'') && +p.weight===13.6 && /^13\s*x\s*19$/i.test(p.size||''));
       invAddPaperOnce('mgx-xquisite-12x18-v67', p=>/mgx|xquisite/i.test(p.brand||'') && /^12\s*x\s*18$/i.test(p.size||''));
       invAddPaperOnce('pacesetter-60-12x18-v67', p=>/pacesetter/i.test(p.brand||'') && +p.weight===60 && /^12\s*x\s*18$/i.test(p.size||''));
+      // v68 (Dec 16 2026): Cougar Smooth Text 80# 19x25, cut in half in the shop (cost is per cut sheet); matched by brand + weight + size
+      invAddPaperOnce('cougar-smooth-80-19x25-v68', p=>/cougar/i.test(p.brand||'') && +p.weight===80 && /^19\s*x\s*25$/i.test(p.size||''));
       invUpdatePaperOnce('hammermill-32-cost-v67', ps=>ps.filter(p=>p.brand==='Hammermill' && +p.weight===32 && /^12\s*x\s*18$/i.test(p.size||'')), p=>{
         if((+p.cost||0) < 0.11604) p.cost = 0.11604;
         p.unsure = (p.unsure||[]).filter(u=>u!=='size');   // the invoice confirms 12x18
@@ -5230,7 +5233,7 @@ function invUpdateOnce(tag, list, pick, apply){
 }
 function invSetDefaults(){
   inventory = {
-    added:        ['nekoosa-v32', 'husky-11x17-v37', 'doublea-11x17-v38', 'rolland-26x40-v38', 'rolland-13x19-v38', 'finesse-12x18-v40', 'finesse-upm-v41', 'finesse-80-12x18-v41', 'cougar-130c-12x18-v51', 'cougar-130c-13x19-v51', 'coaster-tile-v52', 'hammermill-pcc28-12x18-v55', 'tango-16c1s-13x19-v67', 'invercote-creato-13x19-v67', 'mgx-xquisite-12x18-v67', 'pacesetter-60-12x18-v67', 'hammermill-32-cost-v67', 'padding-board-12x18-cost-v67', 'corrugated-box-v67', 'alum-3mm-cost-v67'],
+    added:        ['nekoosa-v32', 'husky-11x17-v37', 'doublea-11x17-v38', 'rolland-26x40-v38', 'rolland-13x19-v38', 'finesse-12x18-v40', 'finesse-upm-v41', 'finesse-80-12x18-v41', 'cougar-130c-12x18-v51', 'cougar-130c-13x19-v51', 'coaster-tile-v52', 'hammermill-pcc28-12x18-v55', 'tango-16c1s-13x19-v67', 'invercote-creato-13x19-v67', 'mgx-xquisite-12x18-v67', 'pacesetter-60-12x18-v67', 'hammermill-32-cost-v67', 'padding-board-12x18-cost-v67', 'corrugated-box-v67', 'alum-3mm-cost-v67', 'cougar-smooth-80-19x25-v68'],
     inks:         JSON.parse(JSON.stringify(DEFAULT_INKS)),
     epsonPapers:  JSON.parse(JSON.stringify(DEFAULT_EPSON_PAPERS)),
     coils:        JSON.parse(JSON.stringify(DEFAULT_COILS)),
