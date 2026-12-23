@@ -856,7 +856,7 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   ok(K.w.eval('inventory.papers').filter(isR13)[0].cost === 0.25, 'the price change runs once: a later edit is kept');
 
   // ---------- v40: Finesse Gloss Text 100# 12x18 (Spicer FING111, $83.42 / 1000) reaches every inventory once ----------
-  const isFin = p => /finesse/i.test(p.brand || '') && +p.weight === 100 && p.size === '12x18';   // v41: the 80# is 12x18 too
+  const isFin = p => /finesse/i.test(p.brand || '') && !/cover/i.test(p.brand) && +p.weight === 100 && p.size === '12x18';   // v41: the 80# is 12x18 too
   const ff = F.w.eval('inventory.papers').filter(isFin);
   ok(ff.length === 1 && ff[0].weight === 100 && ff[0].unit === '#' && ff[0].cost === 0.08342 && F.w.eval('inventory.added').indexOf('finesse-12x18-v40') >= 0, 'fresh inventory: Finesse 100# 12x18 once at $83.42 / 1000');
   ok(papers.filter(isFin).length === 1 && saved.added.indexOf('finesse-12x18-v40') >= 0, 'an older saved inventory gets it once, and tagged');
@@ -886,15 +886,23 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   for (const [W, what] of [[E, 'saved'], [F, 'fresh']]) {
     const inv = W.w.eval('inventory');
     const cost = (b, sz) => inv.papers.filter(p => p.brand === b && p.size === sz).map(p => p.cost).join(',');
-    ok(cost('UPM Finesse Silk Cover', '13x19') === '0.18452' && cost('Creator Silk Cover', '26x40') === '0.28' && cost('UPM Finesse Gloss Cover', '20.75x29.5') === '0.29375', 'v69 ' + what + ': three cover stocks once');
+    ok(cost('UPM Finesse Silk Cover', '13x19') === '0.18452' && cost('Creator Silk Cover', '13x19') === '0.07' && cost('UPM Finesse Gloss Cover', '12x18') === '0.14688' && cost('Cougar Smooth Text', '12x18') === '0.0963', 'v69 ' + what + ': three cover stocks once');
     ok(inv.envelopes.filter(v => v.code === 'GENE7CWE' && v.per1000 === 136.97).length === 1 && inv.vinyl.filter(v => v.code === 'RMPR009' && v.cost === 0.11).length === 1, 'v69 ' + what + ': envelope and vinyl once');
   }
+
+  // v70: a v69 inventory (parent sizes) moves to the cut sizes; a cost Chris changed is kept
+  const inv70 = JSON.parse(E.w.localStorage.getItem('coba-inventory-v2'));
+  inv70.added = inv70.added.filter(t => !/-cut-v70$/.test(t));
+  inv70.papers.forEach(p => { if (p.brand === 'Creator Silk Cover') { p.size = '26x40'; p.cost = 0.28; } if (p.brand === 'UPM Finesse Gloss Cover') { p.size = '20.75x29.5'; p.cost = 0.31; } if (p.brand === 'Cougar Smooth Text') p.size = '19x25'; });
+  const V70 = openWin({ inventory: JSON.stringify(inv70) }); await sleep(40);
+  const got = V70.w.eval('inventory.papers').filter(p => /Creator Silk|Finesse Gloss Cover|Cougar Smooth/.test(p.brand)).map(p => p.brand + ' ' + p.size + ' ' + p.cost).sort().join('|');
+  ok(got === 'Cougar Smooth Text 12x18 0.0963|Creator Silk Cover 13x19 0.07|UPM Finesse Gloss Cover 12x18 0.31', 'v70: saved parent sizes move to cut sizes: ' + got);
 
   // ---------- v41: UPM in both Finesse names; Finesse 80# 12x18 (Spicer FING108, $66.74 / 1000) added ----------
   const isFin80 = p => /finesse/i.test(p.brand || '') && +p.weight === 80 && p.size === '12x18';
   const fp41 = F.w.eval('inventory.papers'), fa41 = F.w.eval('inventory.added');
   ok(fp41.filter(isFin80).length === 1 && fp41.filter(isFin80)[0].cost === 0.06674 && fp41.filter(isFin80)[0].unit === '#' && fa41.indexOf('finesse-80-12x18-v41') >= 0 && fa41.indexOf('finesse-upm-v41') >= 0, 'fresh inventory: Finesse 80# 12x18 once at $66.74 / 1000, tagged');
-  ok(fp41.filter(p => /finesse/i.test(p.brand || '') && p.size === '12x18').every(p => p.brand === 'UPM Finesse Gloss Text'), 'fresh inventory: both Finesse papers named UPM Finesse Gloss Text');
+  ok(fp41.filter(p => /finesse/i.test(p.brand || '') && !/cover/i.test(p.brand)).every(p => p.brand === 'UPM Finesse Gloss Text'), 'fresh inventory: both Finesse papers named UPM Finesse Gloss Text');
   const lp = L.w.eval('inventory.papers');
   ok(lp.filter(isFin).length === 1 && lp.filter(isFin80).length === 1, 'v39 inventory gets the 100# and the 80# once each (matched by weight, neither blocks the other)');
   const lopts = Array.from(L.$('pp-s1').options).map(o => o.textContent);
@@ -1472,6 +1480,26 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
     await add(X, 'todo', '<b>tag</b> & co');
     ok(!X.$('rem-list').querySelector('b') && names(X).indexOf('<b>tag</b> & co') >= 0, 'v64: names are shown as typed, never as markup');
     [X, Y].forEach((w, i) => ok(w.errs.length === 0, 'v64 window ' + i + ' page errors: ' + w.errs.slice(0, 3).join(' | ')));
+  }
+
+  // ---------- v70: Clear / new quote resets the whole estimator ----------
+  {
+    const Z = openWin({}); await sleep(40);
+    const all = () => ['paper', 'dtf', 'vinyl', 'uv', 'epson'].map(t => JSON.stringify(Z.w.snapCapture(t).fields)).join('#');
+    const start = all(), saved = Z.w.localStorage.getItem('coba-jobs-v1'), rows = Z.w.document.querySelectorAll('tr').length;
+    Z.$('cb-name').value = 'Someone';
+    Z.$('pp-s0').selectedIndex = 1; Z.$('p-qty').value = '40';
+    Z.$('lam-enabled').checked = true; Z.w.lamToggle();
+    Z.$('env-enabled').checked = true; Z.w.envToggle(); Z.$('env-type').selectedIndex = 1;
+    ['r-stk-on', 'r-sgn-on', 'e-art-on'].forEach(id => { const e = Z.$(id); e.checked = true; e.dispatchEvent(new Z.w.Event('change')); });
+    Z.$('r-sgn-lam-type').value = '';
+    ok(all() !== start, 'v70: the estimator has something on it');
+    Z.w.cbClear(); Z.w.cobaConfirmAnswer(true);
+    ok(all() === start && Z.$('cb-name').value === '' && Z.w.document.querySelectorAll('tr').length === rows, 'v70: every estimator tab is back to how the page opened');
+    ok(Z.w.localStorage.getItem('coba-jobs-v1') === saved, 'v70: saved jobs untouched');
+    Z.$('p-qty').value = '7'; Z.w.cbClear(); Z.w.cobaConfirmAnswer(false);
+    ok(Z.$('p-qty').value === '7', 'v70: saying no keeps the quote');
+    ok(Z.errs.length === 0, 'v70 page errors: ' + Z.errs.slice(0, 3).join(' | '));
   }
 
   // ---------- no page errors anywhere ----------

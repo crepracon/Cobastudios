@@ -579,7 +579,7 @@
 
   <!-- PERSISTENT CUSTOMER BAR -->
   <div class="customer-bar">
-    <div class="cb-lbl"><span>Customer &amp; job</span><button type="button" class="cb-clear-btn no-print" onclick="cbClear()" title="Empty the customer and job boxes for the next quote (saved jobs are not touched)">&#8634; Clear / new quote</button></div>
+    <div class="cb-lbl"><span>Customer &amp; job</span><button type="button" class="cb-clear-btn no-print" onclick="cbClear()" title="Reset the whole estimator for a new customer (saved jobs and inventory are not touched)">&#8634; Clear / new quote</button></div>
     <div class="cb-grid">
       <div class="cb-field"><label>Name</label><input type="text" id="cb-name" placeholder="Full name…"></div>
       <div class="cb-field"><label>Phone</label><input type="tel" id="cb-phone" placeholder="613-555-0100"></div>
@@ -2711,20 +2711,30 @@ function cbNotesGrow(){
   t.style.height = 'auto';
   t.style.height = Math.min(300, Math.max(34, t.scrollHeight + 2)) + 'px';
 }
-// v65: "Clear / new quote": empties the customer bar (name, phone, email, job title, notes) and lets go of the open
-// saved job, so the next Save makes a new job instead of updating the last one. Saved jobs are never touched. The
-// estimator tab itself is left as it is. If something typed has not been saved yet, it asks first.
+// v65: "Clear / new quote". v70 (Chris: "like a full page reset so I can add a whole new customer"): empties the
+// customer bar, lets go of the open saved job and puts every estimator tab back to how the page opened (check boxes,
+// drop-downs, rows), plus the Walk-ins sale. Saved jobs, Inventory, To-Do and Notes are never touched.
+// If something on screen could be lost, it asks first.
+const CB_TABS = ['paper', 'dtf', 'vinyl', 'uv', 'epson'];
+const CB_PRISTINE = {};   // filled once, at the end of page start-up
+function cbRemember(){ CB_TABS.forEach(t=>{ CB_PRISTINE[t] = snapCapture(t); }); }
 function cbClear(){
   const ids = ['cb-name', 'cb-phone', 'cb-email', 'cb-title', 'cb-notes'];
-  const typed = ids.some(id=>document.getElementById(id).value.trim());
+  const typed = ids.some(id=>document.getElementById(id).value.trim()) || wLines.length > 0 ||
+    CB_TABS.some(t=>JSON.stringify(snapCapture(t).fields) !== JSON.stringify(CB_PRISTINE[t].fields));
   const go = ()=>{
     ids.forEach(id=>{ document.getElementById(id).value = ''; });
     jobsActive = null; cbNotesBase = '';
+    CB_TABS.forEach(t=>snapRestore(t, CB_PRISTINE[t]));
+    setGarmentMode('supply');
+    wLines.forEach(id=>{ const r = document.getElementById('wrow-' + id); if(r) r.remove(); });
+    wLines = []; wId = 0; wCalc();
+    rebuildDropdowns();   // Inventory may have changed since the page opened
     cbNotesGrow(); jobsActiveHint();
-    jobsToast('Customer and job boxes cleared - ready for the next quote');
+    jobsToast('Everything cleared - ready for the next customer');
     document.getElementById('cb-name').focus();
   };
-  if(typed && !jobsActive) cobaConfirm('Clear the customer and job boxes? What is typed there is not saved as a job yet.', go);
+  if(typed) cobaConfirm('Clear everything for a new customer? Anything not saved as a job will be lost.', go);
   else go();
 }
 function jobsUpsertCustomer(name){
@@ -4970,10 +4980,11 @@ let paperSort = {key:'weight', dir:1};
 const PAPER_UNIT_ORDER = {'#':0,'pt':1,'mil':2,'gsm':3,'':4};
 function P(old,weight,unit,brand,size,cost,unsure,sup){ return {old:old,weight:weight,unit:unit,brand:brand,size:size,cost:cost,supplier:sup||'Spicer',unsure:unsure||[]}; }
 const PAPER_SEED = [
-  // v69: Spicers invoice Dec 23 2026. Costs are per sheet at the size bought (not cut down)
+  // v69: Spicers invoice Dec 23 2026. v70: listed at the size printed on; anything bought larger than 13x19 is cut down
+  // (13x19 when the parent gives 4 of them, otherwise 12x18) and the cost is per cut sheet
   P("UPM Finesse Silk Cover 100# 19x13",100,'#',"UPM Finesse Silk Cover","13x19",0.18452),   // v69: Spicer FINS119, Finesse Silk Cov Digital 100# 19x13, 95M, white FSC, $184.5214 / 1000 sheets
-  P("Creator Silk Cover 100# 26x40",100,'#',"Creator Silk Cover","26x40",0.28),   // v69: Spicer CRESIUSC400L, Creator Silk Cov 100# 26x40, 400M, 10.4pt, $280.00 / 1000 sheets
-  P("UPM Finesse Gloss Cover 100# 20.75x29.5",100,'#',"UPM Finesse Gloss Cover","20.75x29.5",0.29375),   // v69: Spicer FING118, Finesse Gloss Cov Digital 100# 20.75x29.5, 235M, $293.75 / 1000 sheets
+  P("Creator Silk Cover 100# 13x19",100,'#',"Creator Silk Cover","13x19",0.07),   // v70: Spicer CRESIUSC400L, bought 26x40 at $280.00 / 1000, cut 4-up
+  P("UPM Finesse Gloss Cover 100# 12x18",100,'#',"UPM Finesse Gloss Cover","12x18",0.14688),   // v70: Spicer FING118, bought 20.75x29.5 at $293.75 / 1000, cut 2-up
   P("2-part NCR (11.5x17)",null,'',"NCR 2-part","11.5x17",0.21),
   P("2-part NCR (11x17)",null,'',"NCR 2-part","11x17",0.21),
   P("3-Part NCR+Perf (11.5x17)",null,'',"NCR 3-part + Perf","11.5x17",0.25),
@@ -5001,7 +5012,7 @@ const PAPER_SEED = [
   P("23x35 Lynx Sheets",24,'#',"Lynx","23x35",0.16,['weight']),
   P("23x35 Lynx Sheets",28,'#',"Lynx","23x35",0.16,['weight']),
   P("Cougar 100# text 12x18",100,'#',"Cougar Text","12x18",0.16),
-  P("Cougar Smooth Text 80# 19x25",80,'#',"Cougar Smooth Text","19x25",0.0963),   // v68: Spicer COUO80FSC, Cougar Smooth Tex 80# 19x25, 80M, white FSC, MFG# 2866, $192.60 / 1000 sheets (Dec 2026 invoice, 4,000 sheets). Cut in half in the shop: 2 sheets for every 1 bought, so the cost is $192.60 / 1000 / 2 = $0.0963 per cut sheet
+  P("Cougar Smooth Text 80# 12x18",80,'#',"Cougar Smooth Text","12x18",0.0963),   // v68: Spicer COUO80FSC, bought 19x25 at $192.60 / 1000, cut 2-up: $0.0963 a cut sheet (v70: listed at the cut size)
   P("100# gloss text (Creator)",100,'#',"Creator Gloss Text","12x18",0.12,['size']),
   P("Hammermill 100# cover 13x19",100,'#',"Hammermill Cover","13x19",0.28),
   P("Mohawk 18x12 100# eggshell",100,'#',"Mohawk Eggshell","12x18",0.90),
@@ -5151,7 +5162,7 @@ function invLoad(){
         if(p.brand === 'Sustana Cover (100% recycled)') p.brand = 'Rolland Enviro Cover';
       }, p=>p.brand==='Rolland Enviro Cover' && p.size==='13x19');
       // v41: Finesse comes in 80# and 100# at 12x18, so its matches include the weight (brand + size alone would let one block the other)
-      invAddPaperOnce('finesse-12x18-v40', p=>/finesse/i.test(p.brand||'') && +p.weight===100 && /^12\s*x\s*18$/i.test(p.size||''));
+      invAddPaperOnce('finesse-12x18-v40', p=>/finesse/i.test(p.brand||'') && !/cover/i.test(p.brand||'') && +p.weight===100 && /^12\s*x\s*18$/i.test(p.size||''));
       invUpdatePaperOnce('finesse-upm-v41', ps=>ps.filter(p=>p.brand==='Finesse Gloss Text'), p=>{ p.brand='UPM Finesse Gloss Text'; }, null);   // v40's name gets UPM; price untouched, a deleted one stays deleted
       invAddPaperOnce('finesse-80-12x18-v41', p=>/finesse/i.test(p.brand||'') && +p.weight===80 && /^12\s*x\s*18$/i.test(p.size||''));
       // v51: Cougar Digital Color Copy 130# cover in two sizes; matched by weight and size so one never blocks the other (or the Cougar 100# text)
@@ -5167,11 +5178,17 @@ function invLoad(){
       invAddPaperOnce('mgx-xquisite-12x18-v67', p=>/mgx|xquisite/i.test(p.brand||'') && /^12\s*x\s*18$/i.test(p.size||''));
       invAddPaperOnce('pacesetter-60-12x18-v67', p=>/pacesetter/i.test(p.brand||'') && +p.weight===60 && /^12\s*x\s*18$/i.test(p.size||''));
       // v68 (Dec 16 2026): Cougar Smooth Text 80# 19x25, cut in half in the shop (cost is per cut sheet); matched by brand + weight + size
-      invAddPaperOnce('cougar-smooth-80-19x25-v68', p=>/cougar/i.test(p.brand||'') && +p.weight===80 && /^19\s*x\s*25$/i.test(p.size||''));
+      invAddPaperOnce('cougar-smooth-80-19x25-v68', p=>/cougar/i.test(p.brand||'') && +p.weight===80 && /^12\s*x\s*18$/i.test(p.size||''));
       // v69 (Dec 23 2026): three cover stocks, the 9x12 catalogue envelope and the Rite-Media vinyl
       invAddPaperOnce('finesse-silk-100c-13x19-v69', p=>/finesse silk/i.test(p.brand||'') && +p.weight===100 && /^13\s*x\s*19$/i.test(p.size||''));
-      invAddPaperOnce('creator-silk-100c-26x40-v69', p=>/creator silk/i.test(p.brand||'') && +p.weight===100 && /^26\s*x\s*40$/i.test(p.size||''));
-      invAddPaperOnce('finesse-gloss-100c-20x29-v69', p=>/finesse gloss cover/i.test(p.brand||'') && +p.weight===100 && /^20\.75\s*x\s*29\.5$/i.test(p.size||''));
+      invAddPaperOnce('creator-silk-100c-26x40-v69', p=>/creator silk/i.test(p.brand||'') && +p.weight===100 && /^13\s*x\s*19$/i.test(p.size||''));
+      invAddPaperOnce('finesse-gloss-100c-20x29-v69', p=>/finesse gloss cover/i.test(p.brand||'') && +p.weight===100 && /^12\s*x\s*18$/i.test(p.size||''));
+      // v70 (Dec 23 2026): parent sheets already saved move to the size they are cut to. A cost Chris changed is kept.
+      [['creator-silk-cut-v70','Creator Silk Cover','26x40','13x19',0.28,0.07],
+       ['finesse-gloss-cut-v70','UPM Finesse Gloss Cover','20.75x29.5','12x18',0.29375,0.14688],
+       ['cougar-smooth-cut-v70','Cougar Smooth Text','19x25','12x18',0.0963,0.0963]].forEach(([tag, brand, from, to, was, cost])=>{
+        invUpdatePaperOnce(tag, ps=>ps.filter(p=>p.brand===brand && p.size===from), p=>{ p.size = to; if(+p.cost===was) p.cost = cost; }, null);
+      });
       invAddOnce('catalogue-env-9x12-v69', 'envelopes', ['GENE7CWE']);
       invAddOnce('ritemedia-vinyl-v69', 'vinyl', ['RMPR009']);
       invUpdatePaperOnce('hammermill-32-cost-v67', ps=>ps.filter(p=>p.brand==='Hammermill' && +p.weight===32 && /^12\s*x\s*18$/i.test(p.size||'')), p=>{
@@ -5245,7 +5262,7 @@ function invUpdateOnce(tag, list, pick, apply){
 }
 function invSetDefaults(){
   inventory = {
-    added:        ['nekoosa-v32', 'husky-11x17-v37', 'doublea-11x17-v38', 'rolland-26x40-v38', 'rolland-13x19-v38', 'finesse-12x18-v40', 'finesse-upm-v41', 'finesse-80-12x18-v41', 'cougar-130c-12x18-v51', 'cougar-130c-13x19-v51', 'coaster-tile-v52', 'hammermill-pcc28-12x18-v55', 'tango-16c1s-13x19-v67', 'invercote-creato-13x19-v67', 'mgx-xquisite-12x18-v67', 'pacesetter-60-12x18-v67', 'hammermill-32-cost-v67', 'padding-board-12x18-cost-v67', 'corrugated-box-v67', 'alum-3mm-cost-v67', 'cougar-smooth-80-19x25-v68', 'finesse-silk-100c-13x19-v69', 'creator-silk-100c-26x40-v69', 'finesse-gloss-100c-20x29-v69', 'catalogue-env-9x12-v69', 'ritemedia-vinyl-v69'],
+    added:        ['nekoosa-v32', 'husky-11x17-v37', 'doublea-11x17-v38', 'rolland-26x40-v38', 'rolland-13x19-v38', 'finesse-12x18-v40', 'finesse-upm-v41', 'finesse-80-12x18-v41', 'cougar-130c-12x18-v51', 'cougar-130c-13x19-v51', 'coaster-tile-v52', 'hammermill-pcc28-12x18-v55', 'tango-16c1s-13x19-v67', 'invercote-creato-13x19-v67', 'mgx-xquisite-12x18-v67', 'pacesetter-60-12x18-v67', 'hammermill-32-cost-v67', 'padding-board-12x18-cost-v67', 'corrugated-box-v67', 'alum-3mm-cost-v67', 'cougar-smooth-80-19x25-v68', 'finesse-silk-100c-13x19-v69', 'creator-silk-100c-26x40-v69', 'finesse-gloss-100c-20x29-v69', 'catalogue-env-9x12-v69', 'ritemedia-vinyl-v69', 'creator-silk-cut-v70', 'finesse-gloss-cut-v70', 'cougar-smooth-cut-v70'],
     inks:         JSON.parse(JSON.stringify(DEFAULT_INKS)),
     epsonPapers:  JSON.parse(JSON.stringify(DEFAULT_EPSON_PAPERS)),
     coils:        JSON.parse(JSON.stringify(DEFAULT_COILS)),
@@ -7877,6 +7894,7 @@ addImprintRow(); addImprintRow();
 uAddRow();
 pRefInit();
 pCalc(); dCalc(); rCalc(); eCalc(); uCalc();
+cbRemember();   // v70: what "Clear / new quote" goes back to
 cloudInit();
 </script>
 </body>
