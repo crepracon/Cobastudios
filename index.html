@@ -443,6 +443,32 @@
     .notes-actions .notes-del:hover { background:#fdecec; border-color:#e0bcbc; color:#b33; }
     .notes-saved { max-height:38vh; overflow-y:auto; border-top:1px solid #f0e8cf; }
     .notes-saved:empty { display:none; }
+    /* v71: Reference tab */
+    .ref-top { display:flex; gap:8px; margin-bottom:12px; }
+    .ref-top input { flex:1; min-width:0; }
+    .ref-top .btn-dark { flex:none; }
+    .ref-item { border:1px solid #9d9d94; border-radius:8px; margin-bottom:8px; }
+    .ref-head { display:flex; align-items:center; gap:10px; width:100%; padding:10px 12px; border:none; background:#f5f5f2; border-radius:8px; font-family:inherit; font-size:14px; font-weight:600; color:#1a1a1a; text-align:left; cursor:pointer; }
+    .ref-name { flex:1; min-width:0; overflow-wrap:anywhere; }
+    .ref-cat { font-size:11px; font-weight:600; color:#1a1a1a; background:#dedcd2; border-radius:4px; padding:2px 7px; }
+    .ref-body { padding:10px 12px; font-size:14px; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; color:#1a1a1a; }
+    .ref-acts { display:flex; gap:8px; padding:0 12px 10px; }
+    .ref-empty { color:#3d3d3d; font-size:13px; padding:8px 0; }
+    #ref-undo { margin-bottom:10px; font-size:13px; }
+    #ref-form-wrap { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:900; align-items:center; justify-content:center; }
+    .ref-dialog { background:#fff; border-radius:10px; padding:18px 20px; width:92%; max-width:560px; max-height:92vh; overflow-y:auto; }
+    .ref-dialog-title { font-weight:700; margin-bottom:10px; }
+    .ref-dialog .field-label { margin-top:10px; }
+    .ref-dialog-btns { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
+
+    .ref-photos { display:flex; flex-wrap:wrap; gap:8px; padding:0 12px 10px; align-items:center; }
+    .ref-thumb { width:96px; height:96px; padding:0; border:1px solid #9d9d94; border-radius:6px; overflow:hidden; cursor:pointer; background:#f5f5f2; }
+    .ref-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+    #ref-view { position:fixed; inset:0; background:rgba(0,0,0,.88); z-index:950; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:12px; }
+    #ref-view img { max-width:100%; max-height:calc(100vh - 110px); object-fit:contain; }
+    .ref-view-btns { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; color:#fff; font-size:13px; }
+    .ref-view-btns .btn-light { background:#fff; color:#1a1a1a; }
+
     .sn-title { padding:6px 12px 2px; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:#a08a3c; }
     .sn-item { padding:8px 12px; border-bottom:1px solid #f0e8cf; background:#fff; }
     .sn-head { display:flex; align-items:center; gap:8px; margin-bottom:3px; }
@@ -600,6 +626,7 @@
     <button class="tab-btn" onclick="switchTab('uv',this)">🖨 UV Printing</button>
     <button class="tab-btn" onclick="switchTab('epson',this)">🖼 Epson</button>
     <button class="tab-btn" onclick="switchTab('inventory',this)">📦 Inventory</button>
+    <button class="tab-btn" onclick="switchTab('reference',this)">&#128218; Reference</button>
     <button class="tab-btn" onclick="switchTab('jobs',this)">🗂 Jobs</button>
   </div>
 
@@ -2014,6 +2041,45 @@
   </div>
 
   <!-- ═══════════════ INVENTORY ═══════════════ -->
+  <!-- ═══════════════ REFERENCE (v71) ═══════════════ -->
+  <div class="tab-panel" id="panel-reference">
+    <div class="panel-body">
+      <div class="ref-top">
+        <input type="text" id="ref-search" placeholder="Search job, printer, material, settings..." oninput="refRender()">
+        <button type="button" class="btn-dark" onclick="refOpenForm('')">+ Add</button>
+      </div>
+      <div id="ref-undo" style="display:none">Deleted. <button type="button" class="btn-light" onclick="refUndo()">Undo</button></div>
+      <div id="ref-list"></div>
+    </div>
+  </div>
+  <input type="file" id="ref-file" accept="image/*" multiple style="display:none" onchange="refFilesPicked(this)">
+  <div id="ref-view" class="no-print" style="display:none" onclick="if(event.target===this) refViewClose()">
+    <img id="ref-view-img" alt="Reference photo">
+    <div class="ref-view-btns">
+      <button type="button" class="btn-light" onclick="refViewStep(-1)">&#8592; Previous</button>
+      <span id="ref-view-n"></span>
+      <button type="button" class="btn-light" onclick="refViewStep(1)">Next &#8594;</button>
+      <button type="button" class="btn-light" onclick="refPhotoDelete()">Delete photo</button>
+      <button type="button" class="btn-dark" onclick="refViewClose()">Close</button>
+    </div>
+  </div>
+  <div id="ref-form-wrap" class="no-print" style="display:none">
+    <div class="ref-dialog">
+      <div class="ref-dialog-title" id="ref-form-head">New reference entry</div>
+      <label class="field-label" for="ref-f-title">Job or how-to title</label>
+      <input type="text" id="ref-f-title" maxlength="160">
+      <label class="field-label" for="ref-f-cat">Category (printer, material, finishing...)</label>
+      <input type="text" id="ref-f-cat" maxlength="60" list="ref-cats">
+      <datalist id="ref-cats"></datalist>
+      <label class="field-label" for="ref-f-body">Details</label>
+      <textarea id="ref-f-body" rows="12" maxlength="20000" placeholder="Material:&#10;Printer and print settings:&#10;How to load it:&#10;Cutting / finishing:&#10;Notes:"></textarea>
+      <div class="ref-dialog-btns">
+        <button type="button" class="btn-light" onclick="refCloseForm()">Cancel</button>
+        <button type="button" class="btn-dark" onclick="refSave()">Save</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ═══════════════ JOBS / WORKFLOW ═══════════════ -->
   <div class="tab-panel" id="panel-jobs">
    <div class="panel-body jobs-layout">
@@ -3195,6 +3261,8 @@ function cloudStop(){
   remCloud = null;   // the To-Do / To-Invoice box goes back to this device's copy
   notesCloud = null; notesOnline = false; notesStatus();   // v60: and the notes
   snCloud = null;   // v62: and the saved notes
+  refCloud = null;  // v71: and the Reference tab
+  refPhotoStopAll();
 }
 function cloudStart(){
   cloudStop();
@@ -3216,6 +3284,7 @@ function cloudStart(){
   cloudUnsubs.push(remListen(onErr));   // v42: To-Do / To-Invoice box
   cloudUnsubs.push(notesListen(onErr)); // v60: Notes
   cloudUnsubs.push(snListen(onErr));    // v62: saved notes
+  cloudUnsubs.push(refListen(onErr));   // v71: Reference tab
 }
 function cloudParse(key, json){
   const hit = cloudParseCache.get(key);
@@ -4491,6 +4560,226 @@ function snCloudApply(first){
     snItems = list;
   }
   snSort(); snStore(); snRender();
+}
+
+// ---- v71: Reference tab (in-house how-tos and past job print specs) ----
+// One Firestore doc per entry, reference/{id} = { title, cat, body, t }; this device keeps a copy,
+// coba-reference-v1 = { items, out: { add, upd, del } }, out = changes made while the cloud was not connected.
+// An offline edit of an entry that was deleted elsewhere is not brought back.
+const REF_KEY = 'coba-reference-v1';
+let refItems = [];
+let refOut = { add: {}, upd: {}, del: {} };
+let refCloud = null;               // Map id -> doc data while the listener is live
+const refOpen = new Set();
+let refEditId = '', refUndoItem = null, refUndoTimer = 0;
+function refValid(x){ return !!x && typeof x.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(x.id) && typeof x.title === 'string' && x.title.trim() !== ''; }
+function refClean(id, d){ return { id, title: String((d && d.title) || ''), cat: String((d && d.cat) || ''), body: String((d && d.body) || ''), t: (d && +d.t) || 0 }; }
+function refLoad(){
+  try{
+    const d = JSON.parse(localStorage.getItem(REF_KEY) || 'null');
+    if(d){
+      if(Array.isArray(d.items)) refItems = d.items.filter(refValid);
+      if(d.out) refOut = { add: d.out.add || {}, upd: d.out.upd || {}, del: d.out.del || {} };
+    }
+  }catch(e){ console.error('reference load failed', e); }
+}
+function refStore(){ try{ localStorage.setItem(REF_KEY, JSON.stringify({ items: refItems, out: refOut })); }catch(e){} }
+function refLive(){ return !!(fb && cloudUser && refCloud); }
+function refWrite(item, del){
+  const fs = fb.fs, ref = fs.doc(fb.db, 'reference', item.id), b = fs.writeBatch(fb.db);
+  if(del) b.delete(ref); else b.set(ref, { title: item.title, cat: item.cat, body: item.body, t: item.t });
+  b.commit().catch(err=>{
+    console.error('reference', err);
+    cloudStatus('error', 'Cloud save failed: ' + (err.code || err.message) + ' - that entry is only on this device');
+  });
+}
+function refPut(item, isNew){
+  refItems = refItems.filter(x=>x.id !== item.id).concat([item]);
+  if(refLive()) refWrite(item, false);
+  else {
+    delete refOut.del[item.id];
+    if(isNew || refOut.add[item.id]) refOut.add[item.id] = item; else refOut.upd[item.id] = item;
+  }
+  refStore(); refRender();
+}
+function refRender(){
+  const el = document.getElementById('ref-list'); if(!el) return;
+  const words = document.getElementById('ref-search').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = refItems.filter(x=>{ const hay = (x.title + ' ' + x.cat + ' ' + x.body).toLowerCase(); return words.every(w=>hay.indexOf(w) >= 0); })
+    .sort((a, b)=> a.title.localeCompare(b.title));
+  el.innerHTML = list.length ? list.map(x=>{
+    const open = refOpen.has(x.id);
+    return '<div class="ref-item"><button type="button" class="ref-head" aria-expanded="' + open + '" onclick="refToggle(\'' + x.id + '\')"><span class="ref-name">' + jobsEsc(x.title) + '</span>' +
+      (x.cat ? '<span class="ref-cat">' + jobsEsc(x.cat) + '</span>' : '') + '</button>' +
+      (open ? '<div class="ref-body">' + jobsEsc(x.body || '(no details yet)') + '</div><div class="ref-acts"><button type="button" class="btn-light" onclick="refOpenForm(\'' + x.id + '\')">Edit</button><button type="button" class="btn-light" onclick="refDelete(\'' + x.id + '\')">Delete</button></div>' + refPhotoRow(x.id) : '') +
+      '</div>';
+  }).join('') : '<div class="ref-empty">' + (refItems.length ? 'Nothing matches that search.' : 'Nothing here yet. Press + Add to write the first one.') + '</div>';
+  document.getElementById('ref-cats').innerHTML = Array.from(new Set(refItems.map(x=>x.cat).filter(Boolean))).sort().map(c=>'<option value="' + jobsEsc(c) + '">').join('');
+}
+function refToggle(id){ if(refOpen.has(id)){ refOpen.delete(id); refPhotoStop(id); } else { refOpen.add(id); refPhotoListen(id); } refRender(); }
+function refOpenForm(id){
+  const x = refItems.find(i=>i.id === id);
+  refEditId = x ? x.id : '';
+  document.getElementById('ref-form-head').textContent = x ? 'Edit entry' : 'New reference entry';
+  document.getElementById('ref-f-title').value = x ? x.title : '';
+  document.getElementById('ref-f-cat').value = x ? x.cat : '';
+  document.getElementById('ref-f-body').value = x ? x.body : '';
+  document.getElementById('ref-form-wrap').style.display = 'flex';
+  document.getElementById('ref-f-title').focus();
+}
+function refCloseForm(){ document.getElementById('ref-form-wrap').style.display = 'none'; }
+function refSave(){
+  const title = document.getElementById('ref-f-title').value.trim();
+  if(!title){ document.getElementById('ref-f-title').focus(); jobsToast('Give it a title first'); return; }
+  const old = refItems.find(i=>i.id === refEditId);
+  const now = Date.now();
+  const id = refEditId || 'f' + now + '-' + Math.random().toString(36).slice(2, 6);
+  refPut({ id, title, cat: document.getElementById('ref-f-cat').value.trim(), body: document.getElementById('ref-f-body').value.replace(/\s+$/, ''), t: now }, !old);
+  refOpen.add(id); refPhotoListen(id);
+  refCloseForm(); refRender();
+  jobsToast('Saved');
+}
+function refDelete(id){
+  const item = refItems.find(x=>x.id === id); if(!item) return;
+  cobaConfirm('Delete "' + item.title + '" from Reference?', ()=>{
+    const cur = refItems.find(x=>x.id === id); if(!cur) return;
+    refItems = refItems.filter(x=>x.id !== id);
+    if(refLive()) refWrite(cur, true);
+    else { if(refOut.add[id]) delete refOut.add[id]; else refOut.del[id] = true; delete refOut.upd[id]; }
+    refStore(); refRender();
+    refUndoItem = cur;
+    document.getElementById('ref-undo').style.display = '';
+    clearTimeout(refUndoTimer);
+    refUndoTimer = setTimeout(()=>{ refUndoItem = null; document.getElementById('ref-undo').style.display = 'none'; }, 8000);
+  });
+}
+function refUndo(){
+  document.getElementById('ref-undo').style.display = 'none';
+  if(refUndoItem && refUndoItem.photo) refPhotoWrite(refUndoItem.ref, refUndoItem.photo, false);
+  else if(refUndoItem) refPut(refUndoItem, true);
+  refUndoItem = null;
+}
+// live listener on the 'reference' collection, started by cloudStart()
+function refListen(onErr){
+  const fs = fb.fs;
+  refCloud = null;
+  return fs.onSnapshot(fs.collection(fb.db, 'reference'), { includeMetadataChanges: true }, snap=>{
+    // wait for the server's answer before sending offline changes: a cached list can be out of date
+    if(!refCloud && snap.metadata && snap.metadata.fromCache) return;
+    const first = !refCloud;
+    if(first) refCloud = new Map();
+    if(first) snap.forEach ? snap.forEach(d=>refCloud.set(d.id, d.data())) : snap.docChanges().forEach(ch=>refCloud.set(ch.doc.id, ch.doc.data()));
+    else snap.docChanges().forEach(ch=>{ if(ch.type === 'removed') refCloud.delete(ch.doc.id); else refCloud.set(ch.doc.id, ch.doc.data()); });
+    refCloudApply(first);
+  }, onErr);
+}
+function refCloudApply(first){
+  const map = new Map();
+  refCloud.forEach((d, id)=>{ const x = refClean(id, d); if(refValid(x)) map.set(id, x); });
+  if(first){
+    const out = refOut;
+    refOut = { add: {}, upd: {}, del: {} };
+    Object.keys(out.add).forEach(id=>{ const x = out.add[id]; if(refValid(x)){ refWrite(x, false); map.set(id, x); } });
+    Object.keys(out.upd).forEach(id=>{ const x = out.upd[id], c = map.get(id); if(refValid(x) && c && x.t > c.t){ refWrite(x, false); map.set(id, x); } });
+    Object.keys(out.del).forEach(id=>{ if(refCloud.has(id)) refWrite({ id }, true); map.delete(id); });
+  }
+  refItems = Array.from(map.values());
+  refOpen.forEach(refPhotoListen);
+  refStore(); refRender();
+}
+
+// Reference photos: one doc each, refphotos/{id} = { ref, data (JPEG data URL), t }, listened to only for entries
+// that are open. Never kept in localStorage: its small quota belongs to the jobs, so photos need cloud sync.
+// Deleting an entry leaves its photos in place, so Undo brings them back.
+const REF_PHOTO_MAX = 700000;      // characters; a Firestore doc holds about 1 MB
+const refPhotos = new Map();       // entry id -> [{ id, data, t }] while that entry is listened to
+const refPhotoUnsubs = new Map();
+let refPhotoFor = '', refViewRef = '', refViewAt = 0;
+function refPhotoStop(id){ const u = refPhotoUnsubs.get(id); if(u){ try{ u(); }catch(e){} } refPhotoUnsubs.delete(id); refPhotos.delete(id); }
+function refPhotoStopAll(){ Array.from(refPhotoUnsubs.keys()).forEach(refPhotoStop); }
+function refPhotoListen(id){
+  if(!(fb && cloudUser) || refPhotoUnsubs.has(id)) return;
+  const fs = fb.fs, docs = new Map();
+  refPhotoUnsubs.set(id, fs.onSnapshot(fs.query(fs.collection(fb.db, 'refphotos'), fs.where('ref', '==', id)), snap=>{
+    snap.docChanges().forEach(ch=>{ if(ch.type === 'removed') docs.delete(ch.doc.id); else docs.set(ch.doc.id, ch.doc.data()); });
+    refPhotos.set(id, Array.from(docs, ([pid, d])=>({ id: pid, data: String(d.data || ''), t: +d.t || 0 }))
+      .filter(x=>/^[A-Za-z0-9_-]{1,64}$/.test(x.id) && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.data))
+      .sort((a, b)=>a.t - b.t));
+    refRender();
+    if(refViewRef === id) refViewShow();
+  }, e=>{ console.error('reference photos', e); jobsToast('Could not load photos: ' + (e.code || e.message)); }));
+}
+function refPhotoRow(id){
+  if(!(fb && cloudUser)) return '<div class="ref-photos"><span class="ref-empty">Sign in to cloud sync on the Jobs tab to see and add photos.</span></div>';
+  return '<div class="ref-photos">' + (refPhotos.get(id) || []).map((p, i)=>
+    '<button type="button" class="ref-thumb" aria-label="Open photo ' + (i + 1) + '" onclick="refViewOpen(\'' + id + '\',' + i + ')"><img src="' + p.data + '" alt=""></button>').join('') +
+    '<button type="button" class="btn-add" onclick="refPickPhotos(\'' + id + '\')">+ Add photos</button></div>';
+}
+function refPickPhotos(id){ refPhotoFor = id; document.getElementById('ref-file').click(); }
+// shrink to a JPEG small enough for one doc: long side 1800 px first, then smaller until it fits
+function refShrink(file){
+  return new Promise((res, rej)=>{
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = ()=>{
+      let side = 1800, q = 0.85, out = '';
+      for(let n = 0; n < 8; n++){
+        const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/jpeg', q);
+        if(out.length <= REF_PHOTO_MAX) break;
+        side = Math.round(side * 0.8); q = Math.max(0.6, q - 0.05);
+      }
+      URL.revokeObjectURL(url);
+      if(out.length <= REF_PHOTO_MAX) res(out); else rej(new Error('too large'));
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); rej(new Error('cannot read')); };
+    img.src = url;
+  });
+}
+function refPhotoWrite(ref, p, del){
+  const fs = fb.fs, d = fs.doc(fb.db, 'refphotos', p.id), b = fs.writeBatch(fb.db);
+  if(del) b.delete(d); else b.set(d, { ref, data: p.data, t: p.t });
+  b.commit().catch(err=>{ console.error('reference photo', err); jobsToast('Photo not saved to the cloud: ' + (err.code || err.message)); });
+}
+async function refFilesPicked(input){
+  const files = Array.from(input.files || []), ref = refPhotoFor;
+  input.value = '';
+  if(!files.length || !ref || !(fb && cloudUser)) return;
+  refPhotoListen(ref);
+  let added = 0, bad = 0;
+  for(let i = 0; i < files.length; i++){
+    jobsToast('Adding photo ' + (i + 1) + ' of ' + files.length + '...');
+    try{
+      const data = await refShrink(files[i]), now = Date.now();
+      refPhotoWrite(ref, { id: 'p' + now + '-' + Math.random().toString(36).slice(2, 6), data, t: now + i }, false);
+      added++;
+    }catch(e){ console.error('photo', e); bad++; }
+  }
+  jobsToast(bad ? added + ' added, ' + bad + ' could not be read (try a JPEG)' : added + (added === 1 ? ' photo added' : ' photos added'));
+}
+function refViewOpen(ref, i){ refViewRef = ref; refViewAt = i; document.getElementById('ref-view').style.display = 'flex'; refViewShow(); }
+function refViewClose(){ refViewRef = ''; document.getElementById('ref-view').style.display = 'none'; }
+function refViewShow(){
+  const list = refPhotos.get(refViewRef) || [];
+  if(!list.length){ refViewClose(); return; }
+  refViewAt = (refViewAt + list.length) % list.length;
+  document.getElementById('ref-view-img').src = list[refViewAt].data;
+  document.getElementById('ref-view-n').textContent = (refViewAt + 1) + ' of ' + list.length;
+}
+function refViewStep(n){ refViewAt += n; refViewShow(); }
+function refPhotoDelete(){
+  const ref = refViewRef, p = (refPhotos.get(ref) || [])[refViewAt]; if(!p) return;
+  refViewClose();
+  cobaConfirm('Delete this photo?', ()=>{
+    refPhotoWrite(ref, p, true);
+    const el = document.getElementById('ref-undo');
+    refUndoItem = { photo: p, ref }; el.style.display = '';
+    clearTimeout(refUndoTimer);
+    refUndoTimer = setTimeout(()=>{ refUndoItem = null; el.style.display = 'none'; }, 8000);
+  });
 }
 
 // ---- line-by-line merge of two versions of the notes that both started from base ----
@@ -7886,6 +8175,7 @@ jobsLoad();
 remLoad(); remRender(); setInterval(remAgeRefresh, 600000);   // v48: date colours follow the time of day
 notesLoad(); notesLayout(); notesShow();   // v60: Notes on the Jobs tab
 snLoad(); snRender();                       // v62: saved notes under the notepad
+refLoad(); refRender();                     // v71: Reference tab
 wMenuBuild(); wCalc();
 invRenderAll();
 rebuildDropdowns();

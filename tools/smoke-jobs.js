@@ -32,7 +32,7 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL: ' + m); 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---- fake Firestore: one server, any number of client windows ----
-function makeServer() { return { cols: { customers: new Map(), estimates: new Map(), reminders: new Map(), notes: new Map(), savednotes: new Map() }, listeners: [], writes: 0 }; }
+function makeServer() { return { cols: { customers: new Map(), estimates: new Map(), reminders: new Map(), notes: new Map(), savednotes: new Map(), reference: new Map() }, listeners: [], writes: 0 }; }
 function deliver(server, l) {
   const m = server.cols[l.name], changes = [];
   m.forEach((data, id) => {
