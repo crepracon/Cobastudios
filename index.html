@@ -629,7 +629,7 @@
     <button class="tab-btn" onclick="switchTab('uv',this)">🖨 UV Printing</button>
     <button class="tab-btn" onclick="switchTab('epson',this)">🖼 Epson</button>
     <button class="tab-btn" onclick="switchTab('inventory',this)">📦 Inventory</button>
-    <button class="tab-btn" onclick="switchTab('reference',this)">&#128218; Reference</button>
+    <button class="tab-btn" onclick="switchTab('reference',this)">&#128218; Shop How-To</button>
     <button class="tab-btn" onclick="switchTab('jobs',this)">🗂 Jobs</button>
   </div>
 
@@ -2069,7 +2069,7 @@
   </div>
   <div id="ref-form-wrap" class="no-print" style="display:none">
     <div class="ref-dialog">
-      <div class="ref-dialog-title" id="ref-form-head">New reference entry</div>
+      <div class="ref-dialog-title" id="ref-form-head">New how-to entry</div>
       <label class="field-label" for="ref-f-title">Job or how-to title</label>
       <input type="text" id="ref-f-title" maxlength="160">
       <label class="field-label" for="ref-f-cat">Category (printer, material, finishing...)</label>
@@ -4634,7 +4634,7 @@ function refToggle(id){ if(refOpen.has(id)){ refOpen.delete(id); refPhotoStop(id
 function refOpenForm(id){
   const x = refItems.find(i=>i.id === id);
   refEditId = x ? x.id : '';
-  document.getElementById('ref-form-head').textContent = x ? 'Edit entry' : 'New reference entry';
+  document.getElementById('ref-form-head').textContent = x ? 'Edit entry' : 'New how-to entry';
   document.getElementById('ref-f-title').value = x ? x.title : '';
   document.getElementById('ref-f-cat').value = x ? x.cat : refFilter;
   document.getElementById('ref-f-body').value = x ? x.body : '';
@@ -4656,7 +4656,7 @@ function refSave(){
 }
 function refDelete(id){
   const item = refItems.find(x=>x.id === id); if(!item) return;
-  cobaConfirm('Delete "' + item.title + '" from Reference?', ()=>{
+  cobaConfirm('Delete "' + item.title + '" from Shop How-To?', ()=>{
     const cur = refItems.find(x=>x.id === id); if(!cur) return;
     refItems = refItems.filter(x=>x.id !== id);
     if(refLive()) refWrite(cur, true);
