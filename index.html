@@ -447,6 +447,9 @@
     .ref-top { display:flex; gap:8px; margin-bottom:12px; }
     .ref-top input { flex:1; min-width:0; }
     .ref-top .btn-dark { flex:none; }
+    #ref-filter { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+    .ref-chip { padding:5px 12px; border:1px solid #76766d; border-radius:999px; background:#fff; color:#1a1a1a; font-family:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+    .ref-chip.on { background:#1a1a1a; border-color:#1a1a1a; color:#fff; }
     .ref-item { border:1px solid #9d9d94; border-radius:8px; margin-bottom:8px; }
     .ref-head { display:flex; align-items:center; gap:10px; width:100%; padding:10px 12px; border:none; background:#f5f5f2; border-radius:8px; font-family:inherit; font-size:14px; font-weight:600; color:#1a1a1a; text-align:left; cursor:pointer; }
     .ref-name { flex:1; min-width:0; overflow-wrap:anywhere; }
@@ -2048,6 +2051,7 @@
         <input type="text" id="ref-search" placeholder="Search job, printer, material, settings..." oninput="refRender()">
         <button type="button" class="btn-dark" onclick="refOpenForm('')">+ Add</button>
       </div>
+      <div id="ref-filter"></div>
       <div id="ref-undo" style="display:none">Deleted. <button type="button" class="btn-light" onclick="refUndo()">Undo</button></div>
       <div id="ref-list"></div>
     </div>
@@ -4571,6 +4575,10 @@ let refItems = [];
 let refOut = { add: {}, upd: {}, del: {} };
 let refCloud = null;               // Map id -> doc data while the listener is live
 const refOpen = new Set();
+const REF_CATS = ['Vinyl printer', 'Laser printer', 'Inkjet printer'];   // always offered; typed categories are added after
+let refFilter = '';
+function refCats(){ return REF_CATS.concat(Array.from(new Set(refItems.map(x=>x.cat).filter(c=>c && REF_CATS.indexOf(c) < 0))).sort()); }
+function refPick(i){ refFilter = i < 0 ? '' : refCats()[i]; refRender(); }
 let refEditId = '', refUndoItem = null, refUndoTimer = 0;
 function refValid(x){ return !!x && typeof x.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(x.id) && typeof x.title === 'string' && x.title.trim() !== ''; }
 function refClean(id, d){ return { id, title: String((d && d.title) || ''), cat: String((d && d.cat) || ''), body: String((d && d.body) || ''), t: (d && +d.t) || 0 }; }
@@ -4605,7 +4613,13 @@ function refPut(item, isNew){
 function refRender(){
   const el = document.getElementById('ref-list'); if(!el) return;
   const words = document.getElementById('ref-search').value.toLowerCase().split(/\s+/).filter(Boolean);
-  const list = refItems.filter(x=>{ const hay = (x.title + ' ' + x.cat + ' ' + x.body).toLowerCase(); return words.every(w=>hay.indexOf(w) >= 0); })
+  const cats = refCats();
+  if(refFilter && cats.indexOf(refFilter) < 0) refFilter = '';
+  document.getElementById('ref-filter').innerHTML = ['All'].concat(cats).map((c, i)=>{
+    const on = i ? refFilter === c : !refFilter;
+    return '<button type="button" class="ref-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="refPick(' + (i - 1) + ')">' + jobsEsc(c) + '</button>';
+  }).join('');
+  const list = refItems.filter(x=>!refFilter || x.cat === refFilter).filter(x=>{ const hay = (x.title + ' ' + x.cat + ' ' + x.body).toLowerCase(); return words.every(w=>hay.indexOf(w) >= 0); })
     .sort((a, b)=> a.title.localeCompare(b.title));
   el.innerHTML = list.length ? list.map(x=>{
     const open = refOpen.has(x.id);
@@ -4613,8 +4627,8 @@ function refRender(){
       (x.cat ? '<span class="ref-cat">' + jobsEsc(x.cat) + '</span>' : '') + '</button>' +
       (open ? '<div class="ref-body">' + jobsEsc(x.body || '(no details yet)') + '</div><div class="ref-acts"><button type="button" class="btn-light" onclick="refOpenForm(\'' + x.id + '\')">Edit</button><button type="button" class="btn-light" onclick="refDelete(\'' + x.id + '\')">Delete</button></div>' + refPhotoRow(x.id) : '') +
       '</div>';
-  }).join('') : '<div class="ref-empty">' + (refItems.length ? 'Nothing matches that search.' : 'Nothing here yet. Press + Add to write the first one.') + '</div>';
-  document.getElementById('ref-cats').innerHTML = Array.from(new Set(refItems.map(x=>x.cat).filter(Boolean))).sort().map(c=>'<option value="' + jobsEsc(c) + '">').join('');
+  }).join('') : '<div class="ref-empty">' + (refItems.length ? 'Nothing matches.' : 'Nothing here yet. Press + Add to write the first one.') + '</div>';
+  document.getElementById('ref-cats').innerHTML = cats.map(c=>'<option value="' + jobsEsc(c) + '">').join('');
 }
 function refToggle(id){ if(refOpen.has(id)){ refOpen.delete(id); refPhotoStop(id); } else { refOpen.add(id); refPhotoListen(id); } refRender(); }
 function refOpenForm(id){
@@ -4622,7 +4636,7 @@ function refOpenForm(id){
   refEditId = x ? x.id : '';
   document.getElementById('ref-form-head').textContent = x ? 'Edit entry' : 'New reference entry';
   document.getElementById('ref-f-title').value = x ? x.title : '';
-  document.getElementById('ref-f-cat').value = x ? x.cat : '';
+  document.getElementById('ref-f-cat').value = x ? x.cat : refFilter;
   document.getElementById('ref-f-body').value = x ? x.body : '';
   document.getElementById('ref-form-wrap').style.display = 'flex';
   document.getElementById('ref-f-title').focus();
@@ -4635,6 +4649,7 @@ function refSave(){
   const now = Date.now();
   const id = refEditId || 'f' + now + '-' + Math.random().toString(36).slice(2, 6);
   refPut({ id, title, cat: document.getElementById('ref-f-cat').value.trim(), body: document.getElementById('ref-f-body').value.replace(/\s+$/, ''), t: now }, !old);
+  if(refFilter && refFilter !== document.getElementById('ref-f-cat').value.trim()) refFilter = '';   // never hide what was just saved
   refOpen.add(id); refPhotoListen(id);
   refCloseForm(); refRender();
   jobsToast('Saved');
