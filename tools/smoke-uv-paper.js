@@ -355,13 +355,13 @@ function openWin(ls, html) {
   const EM = String.fromCharCode(8212), near2 = (a, b) => Math.abs(a - b) < 0.011;
   const E = openWin(); await sleep(40);
   const envInv = E.w.eval('JSON.parse(JSON.stringify(inventory.envelopes))');
-  ok(envInv.map(v => v.name + ':' + v.fits + ':' + v.size + ':' + v.per1000 + ':' + v.code).join('|') === 'A7:5x7:5-1/4 x 7-1/4:70.83:GENEA7WSF|A2:4.25x5.5:4-3/8 x 5-3/4:61.81:GENEA2WSF|A6:4x6:4-3/4 x 6-1/2:64.13:GENEA6WSF',
+  ok(envInv.map(v => v.name + ':' + v.fits + ':' + v.size + ':' + v.per1000 + ':' + v.code).join('|') === 'A7:5x7:5-1/4 x 7-1/4:70.83:GENEA7WSF|A2:4.25x5.5:4-3/8 x 5-3/4:61.81:GENEA2WSF|A6:4x6:4-3/4 x 6-1/2:64.13:GENEA6WSF|#7 Catalogue::9 x 12 open end:136.97:GENE7CWE',
     'v50: envelope defaults (Spicers, per 1000): ' + envInv.map(v => v.name).join(','));
   E.w.switchTabByName('paper');
   ok(E.$('p-env-row') && E.$('p-env-row').previousElementSibling.id === 'p-coil-row' && !E.$('env-enabled').checked && E.$('env-inputs').style.display === 'none' && E.$('p-env-c').textContent === EM && E.$('p-env-r').textContent === EM,
     'v50: Envelopes row right under Coil binding, off by default');
   const envOpts = Array.from(E.$('env-type').options).map(o => o.value + '=' + o.textContent);
-  ok(envOpts.length === 4 && envOpts[1] === '0.07083=5x7 cards - A7 (5-1/4 x 7-1/4)' && envOpts[2] === '0.06181=4.25x5.5 cards - A2 (4-3/8 x 5-3/4)' && envOpts[3] === '0.06413=4x6 cards - A6 (4-3/4 x 6-1/2)',
+  ok(envOpts.length === 5 && envOpts[4] === '0.13697=#7 Catalogue (9 x 12 open end)' && envOpts[1] === '0.07083=5x7 cards - A7 (5-1/4 x 7-1/4)' && envOpts[2] === '0.06181=4.25x5.5 cards - A2 (4-3/8 x 5-3/4)' && envOpts[3] === '0.06413=4x6 cards - A6 (4-3/4 x 6-1/2)',
     'v50: dropdown = card size, envelope, envelope size: ' + envOpts.slice(1).join(' / '));
   E.set('p-qty', 25); E.set('p-finished-qty', 50); E.set('p-hrs', '1'); E.w.pCalc();   // 1 hr labour keeps the quote above the minimum charge
   const envBefore = { r: money(E.$('p-adj-r').textContent), c: money(E.$('p-total-c').textContent), y: money(E.$('p-yourcost').textContent), tier: E.$('p-tier-adj').textContent };
@@ -400,7 +400,7 @@ function openWin(ls, html) {
   ok(J.$('p-quote-total').textContent === envQuote && J.$('p-env-r').textContent === envR && J.$('env-enabled').checked && J.$('env-qty').value === '60' && J.$('env-markup').value === '2' && J.$('env-type').value === '0.07083',
     'v50: a saved job reopens at the envelope price it was quoted at');
   J.w.loadEstimate(jc.id, jId('pre-v50 job'), false); J.w.cobaConfirmAnswer(true);
-  ok(J.$('p-quote-total').textContent === envOldQuote && !!J.$('p-env-row') && !J.$('env-enabled').checked && J.$('p-env-row').previousElementSibling.id === 'p-coil-row' && J.$('env-type').options.length === 4,
+  ok(J.$('p-quote-total').textContent === envOldQuote && !!J.$('p-env-row') && !J.$('env-enabled').checked && J.$('p-env-row').previousElementSibling.id === 'p-coil-row' && J.$('env-type').options.length === 5,
     'v50: a job saved before v50 reopens at its price with the Envelopes row back, off');
   J.chk('env-enabled', true); J.w.envToggle(); J.set('env-qty', '7'); J.w.envQtyTyped(); J.w.resetPaper(); J.w.cobaConfirmAnswer(true);
   ok(!J.$('env-enabled').checked && J.$('env-inputs').style.display === 'none' && J.$('env-qty').hasAttribute('data-auto') && J.$('env-qty').value === '1' && J.$('env-markup').value === '3' && J.$('env-type').value === '',
@@ -408,14 +408,14 @@ function openWin(ls, html) {
   // Inventory: lists them, edits reach the dropdown
   J.w.switchTabByName('inventory');
   const envTrs = J.$('inv-env-body').querySelectorAll('tr');
-  ok(envTrs.length === 3 && envTrs[0].querySelectorAll('input')[3].value === '99' && envTrs[1].querySelectorAll('input')[0].value === 'A2', 'v50: Inventory > Envelopes lists them');
+  ok(envTrs.length === 4 && envTrs[0].querySelectorAll('input')[3].value === '99' && envTrs[1].querySelectorAll('input')[0].value === 'A2', 'v50: Inventory > Envelopes lists them');
   const a2 = envTrs[1].querySelectorAll('input')[3]; a2.value = '65'; a2.dispatchEvent(new J.w.Event('input'));
   J.w.invSave(); J.w.rebuildDropdowns();
   ok(J.$('env-type').options[2].value === '0.065' && JSON.parse(J.w.localStorage.getItem('coba-inventory-v2')).envelopes[1].per1000 === 65, 'v50: a new price typed in Inventory is saved and used');
   // a saved inventory from before v50 gets the envelopes once; a list emptied in Inventory stays empty
   const invOld = JSON.parse(E.w.eval('JSON.stringify(inventory)')); delete invOld.envelopes;
   const K2 = openWin({ 'coba-inventory-v2': JSON.stringify(invOld) }); await sleep(40);
-  ok(K2.w.eval('inventory.envelopes.length') === 3 && JSON.parse(K2.w.localStorage.getItem('coba-inventory-v2')).envelopes.length === 3 && K2.$('env-type').options.length === 4, 'v50: a saved inventory gets the envelopes');
+  ok(K2.w.eval('inventory.envelopes.length') === 4 && JSON.parse(K2.w.localStorage.getItem('coba-inventory-v2')).envelopes.length === 4 && K2.$('env-type').options.length === 5, 'v50: a saved inventory gets the envelopes');
   invOld.envelopes = [];
   const K3 = openWin({ 'coba-inventory-v2': JSON.stringify(invOld) }); await sleep(40);
   ok(K3.w.eval('inventory.envelopes.length') === 0 && K3.$('env-type').options.length === 1, 'v50: envelopes removed in Inventory stay removed');

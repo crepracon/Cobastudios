@@ -4879,7 +4879,8 @@ const DEFAULT_COILS = [
 const DEFAULT_ENVELOPES = [
   { name:'A7', fits:'5x7',      size:'5-1/4 x 7-1/4', per1000:70.83, code:'GENEA7WSF', notes:'Spicers - Generic Invitation 24# OS SS white, 2-1/2" square flap ($63.75 / 1000 over 100,000)' },
   { name:'A2', fits:'4.25x5.5', size:'4-3/8 x 5-3/4', per1000:61.81, code:'GENEA2WSF', notes:'Spicers - Generic Invitation 24# OS SS white, 1-7/8" square flap ($55.63 / 1000 over 100,000)' },
-  { name:'A6', fits:'4x6',      size:'4-3/4 x 6-1/2', per1000:64.13, code:'GENEA6WSF', notes:'Spicers - Generic Invitation 24# OS SS white, 2-1/4" square flap ($57.72 / 1000 over 100,000)' }
+  { name:'A6', fits:'4x6',      size:'4-3/4 x 6-1/2', per1000:64.13, code:'GENEA6WSF', notes:'Spicers - Generic Invitation 24# OS SS white, 2-1/4" square flap ($57.72 / 1000 over 100,000)' },
+  { name:'#7 Catalogue', fits:'', size:'9 x 12 open end', per1000:136.97, code:'GENE7CWE', notes:'Spicers - Generic Catalogue 24# white OE, MFG# 7CATWW, 500 a case (invoice Dec 2026)' }
 ];
 // a saved inventory from before v50 gets them once; a list Chris has emptied stays empty
 function invEnsureEnvelopes(){
@@ -4949,6 +4950,7 @@ const DEFAULT_VINYL = [
   {name:"White Backed Opaque",       cost:0.51, code:"Mactac",                supplier:"Pony Graphics", notes:"54x150ft  - $290/roll"},
   {name:"White Backed Opaque 4mil (Vision)",cost:0.31, code:"VMPVM4P54150",          supplier:"Pony Graphics", notes:"54x150ft  - $175.95/roll - Vision Media Print Vinyl 4mil Matt Permanent"},
   {name:"Anti Graffiti Laminate",    cost:0.79, code:"MAC-SAG38",             supplier:"Pony Graphics", notes:"54x150ft  - $450/roll"},
+  {name:"Rite-Media Promotion Gloss Vinyl 3.2mil", cost:0.11, code:"RMPR009", supplier:"Spicers", notes:"54x150ft  - $61.94/roll  - calc: $61.94/675sqft x1.18  - white gloss PSA, final sale item (invoice Dec 2026)"},
 ];
 
 const DEFAULT_SUBSTRATES = [
@@ -4968,6 +4970,10 @@ let paperSort = {key:'weight', dir:1};
 const PAPER_UNIT_ORDER = {'#':0,'pt':1,'mil':2,'gsm':3,'':4};
 function P(old,weight,unit,brand,size,cost,unsure,sup){ return {old:old,weight:weight,unit:unit,brand:brand,size:size,cost:cost,supplier:sup||'Spicer',unsure:unsure||[]}; }
 const PAPER_SEED = [
+  // v69: Spicers invoice Dec 23 2026. Costs are per sheet at the size bought (not cut down)
+  P("UPM Finesse Silk Cover 100# 19x13",100,'#',"UPM Finesse Silk Cover","13x19",0.18452),   // v69: Spicer FINS119, Finesse Silk Cov Digital 100# 19x13, 95M, white FSC, $184.5214 / 1000 sheets
+  P("Creator Silk Cover 100# 26x40",100,'#',"Creator Silk Cover","26x40",0.28),   // v69: Spicer CRESIUSC400L, Creator Silk Cov 100# 26x40, 400M, 10.4pt, $280.00 / 1000 sheets
+  P("UPM Finesse Gloss Cover 100# 20.75x29.5",100,'#',"UPM Finesse Gloss Cover","20.75x29.5",0.29375),   // v69: Spicer FING118, Finesse Gloss Cov Digital 100# 20.75x29.5, 235M, $293.75 / 1000 sheets
   P("2-part NCR (11.5x17)",null,'',"NCR 2-part","11.5x17",0.21),
   P("2-part NCR (11x17)",null,'',"NCR 2-part","11x17",0.21),
   P("3-Part NCR+Perf (11.5x17)",null,'',"NCR 3-part + Perf","11.5x17",0.25),
@@ -5162,6 +5168,12 @@ function invLoad(){
       invAddPaperOnce('pacesetter-60-12x18-v67', p=>/pacesetter/i.test(p.brand||'') && +p.weight===60 && /^12\s*x\s*18$/i.test(p.size||''));
       // v68 (Dec 16 2026): Cougar Smooth Text 80# 19x25, cut in half in the shop (cost is per cut sheet); matched by brand + weight + size
       invAddPaperOnce('cougar-smooth-80-19x25-v68', p=>/cougar/i.test(p.brand||'') && +p.weight===80 && /^19\s*x\s*25$/i.test(p.size||''));
+      // v69 (Dec 23 2026): three cover stocks, the 9x12 catalogue envelope and the Rite-Media vinyl
+      invAddPaperOnce('finesse-silk-100c-13x19-v69', p=>/finesse silk/i.test(p.brand||'') && +p.weight===100 && /^13\s*x\s*19$/i.test(p.size||''));
+      invAddPaperOnce('creator-silk-100c-26x40-v69', p=>/creator silk/i.test(p.brand||'') && +p.weight===100 && /^26\s*x\s*40$/i.test(p.size||''));
+      invAddPaperOnce('finesse-gloss-100c-20x29-v69', p=>/finesse gloss cover/i.test(p.brand||'') && +p.weight===100 && /^20\.75\s*x\s*29\.5$/i.test(p.size||''));
+      invAddOnce('catalogue-env-9x12-v69', 'envelopes', ['GENE7CWE']);
+      invAddOnce('ritemedia-vinyl-v69', 'vinyl', ['RMPR009']);
       invUpdatePaperOnce('hammermill-32-cost-v67', ps=>ps.filter(p=>p.brand==='Hammermill' && +p.weight===32 && /^12\s*x\s*18$/i.test(p.size||'')), p=>{
         if((+p.cost||0) < 0.11604) p.cost = 0.11604;
         p.unsure = (p.unsure||[]).filter(u=>u!=='size');   // the invoice confirms 12x18
@@ -5183,7 +5195,7 @@ function invLoad(){
 function invAddOnce(tag, list, codes){
   if(!Array.isArray(inventory.added)) inventory.added = [];
   if(inventory.added.indexOf(tag)>=0) return;
-  const defs = {vinyl:DEFAULT_VINYL, substrates:DEFAULT_SUBSTRATES, other:DEFAULT_OTHER}[list];
+  const defs = {vinyl:DEFAULT_VINYL, substrates:DEFAULT_SUBSTRATES, other:DEFAULT_OTHER, envelopes:DEFAULT_ENVELOPES}[list];
   if(!Array.isArray(inventory[list])) inventory[list] = [];
   codes.forEach(code=>{
     const k = defs.findIndex(d=>d.code===code); if(k<0) return;
@@ -5233,7 +5245,7 @@ function invUpdateOnce(tag, list, pick, apply){
 }
 function invSetDefaults(){
   inventory = {
-    added:        ['nekoosa-v32', 'husky-11x17-v37', 'doublea-11x17-v38', 'rolland-26x40-v38', 'rolland-13x19-v38', 'finesse-12x18-v40', 'finesse-upm-v41', 'finesse-80-12x18-v41', 'cougar-130c-12x18-v51', 'cougar-130c-13x19-v51', 'coaster-tile-v52', 'hammermill-pcc28-12x18-v55', 'tango-16c1s-13x19-v67', 'invercote-creato-13x19-v67', 'mgx-xquisite-12x18-v67', 'pacesetter-60-12x18-v67', 'hammermill-32-cost-v67', 'padding-board-12x18-cost-v67', 'corrugated-box-v67', 'alum-3mm-cost-v67', 'cougar-smooth-80-19x25-v68'],
+    added:        ['nekoosa-v32', 'husky-11x17-v37', 'doublea-11x17-v38', 'rolland-26x40-v38', 'rolland-13x19-v38', 'finesse-12x18-v40', 'finesse-upm-v41', 'finesse-80-12x18-v41', 'cougar-130c-12x18-v51', 'cougar-130c-13x19-v51', 'coaster-tile-v52', 'hammermill-pcc28-12x18-v55', 'tango-16c1s-13x19-v67', 'invercote-creato-13x19-v67', 'mgx-xquisite-12x18-v67', 'pacesetter-60-12x18-v67', 'hammermill-32-cost-v67', 'padding-board-12x18-cost-v67', 'corrugated-box-v67', 'alum-3mm-cost-v67', 'cougar-smooth-80-19x25-v68', 'finesse-silk-100c-13x19-v69', 'creator-silk-100c-26x40-v69', 'finesse-gloss-100c-20x29-v69', 'catalogue-env-9x12-v69', 'ritemedia-vinyl-v69'],
     inks:         JSON.parse(JSON.stringify(DEFAULT_INKS)),
     epsonPapers:  JSON.parse(JSON.stringify(DEFAULT_EPSON_PAPERS)),
     coils:        JSON.parse(JSON.stringify(DEFAULT_COILS)),

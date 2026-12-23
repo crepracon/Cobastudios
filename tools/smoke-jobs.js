@@ -882,11 +882,19 @@ const firstEst = win => { const c = jd(win).customers[0]; return c && c.estimate
   const nf = N.w.eval('inventory.papers').filter(isFin);
   ok(nf.length === 1 && nf[0].brand === 'UPM Finesse Gloss' && nf[0].cost === 0.09, 'an existing Finesse 12x18 entry is not duplicated or changed');
 
+  // ---------- v69: Dec 23 2026 invoice items reach a saved inventory and a fresh one once ----------
+  for (const [W, what] of [[E, 'saved'], [F, 'fresh']]) {
+    const inv = W.w.eval('inventory');
+    const cost = (b, sz) => inv.papers.filter(p => p.brand === b && p.size === sz).map(p => p.cost).join(',');
+    ok(cost('UPM Finesse Silk Cover', '13x19') === '0.18452' && cost('Creator Silk Cover', '26x40') === '0.28' && cost('UPM Finesse Gloss Cover', '20.75x29.5') === '0.29375', 'v69 ' + what + ': three cover stocks once');
+    ok(inv.envelopes.filter(v => v.code === 'GENE7CWE' && v.per1000 === 136.97).length === 1 && inv.vinyl.filter(v => v.code === 'RMPR009' && v.cost === 0.11).length === 1, 'v69 ' + what + ': envelope and vinyl once');
+  }
+
   // ---------- v41: UPM in both Finesse names; Finesse 80# 12x18 (Spicer FING108, $66.74 / 1000) added ----------
   const isFin80 = p => /finesse/i.test(p.brand || '') && +p.weight === 80 && p.size === '12x18';
   const fp41 = F.w.eval('inventory.papers'), fa41 = F.w.eval('inventory.added');
   ok(fp41.filter(isFin80).length === 1 && fp41.filter(isFin80)[0].cost === 0.06674 && fp41.filter(isFin80)[0].unit === '#' && fa41.indexOf('finesse-80-12x18-v41') >= 0 && fa41.indexOf('finesse-upm-v41') >= 0, 'fresh inventory: Finesse 80# 12x18 once at $66.74 / 1000, tagged');
-  ok(fp41.filter(p => /finesse/i.test(p.brand || '')).every(p => p.brand === 'UPM Finesse Gloss Text'), 'fresh inventory: both Finesse papers named UPM Finesse Gloss Text');
+  ok(fp41.filter(p => /finesse/i.test(p.brand || '') && p.size === '12x18').every(p => p.brand === 'UPM Finesse Gloss Text'), 'fresh inventory: both Finesse papers named UPM Finesse Gloss Text');
   const lp = L.w.eval('inventory.papers');
   ok(lp.filter(isFin).length === 1 && lp.filter(isFin80).length === 1, 'v39 inventory gets the 100# and the 80# once each (matched by weight, neither blocks the other)');
   const lopts = Array.from(L.$('pp-s1').options).map(o => o.textContent);
